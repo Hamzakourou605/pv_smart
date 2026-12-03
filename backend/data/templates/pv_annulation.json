@@ -1,0 +1,24 @@
+{
+  "type": "annulation",
+  "kind": "structure",
+  "titre_singulier": "PV d’annulation de diplôme",
+  "titre_pluriel": "PV d’annulation des diplômes",
+  "entete_singulier": [
+    "Portant le numéro de série : {SERIE_ANCIENNE}"
+  ],
+  "entete_pluriel": [
+    "Portant les numéros de série : {SERIES_ANCIENNES}"
+  ],
+  "formule_date": "Fait à {VILLE}, le {DATE_PV}",
+  "ville_defaut": "Salé",
+  "signataires": [
+    {
+      "nom": "Adil KAMEL",
+      "fonction": "Responsable de la Scolarité"
+    },
+    {
+      "nom": "Lina BENNANI",
+      "fonction": "Directrice de la Scolarité"
+    }
+  ]
+}

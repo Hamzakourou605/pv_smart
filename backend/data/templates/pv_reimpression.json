@@ -1,0 +1,36 @@
+{
+  "type": "reimpression",
+  "kind": "structure",
+  "titre_singulier": "PV de réimpression de diplôme",
+  "titre_pluriel": "PV de réimpression des diplômes",
+  "entete_singulier": [
+    "Concernant {LE_LAUREAT} de la filière {FILIERE_TXT} de l'année {ANNEE}",
+    "Numéro de diplôme : {NUMEROS_DIPLOMES}",
+    "Portant le numéro de série : {SERIES_ANCIENNES}"
+  ],
+  "entete_pluriel": [
+    "Concernant {LE_LAUREAT} de la filière {FILIERE_TXT} de l'année {ANNEE}",
+    "Numéros de diplôme : {NUMEROS_DIPLOMES}",
+    "Portant les numéros de série : {SERIES_ANCIENNES}"
+  ],
+  "cloture_avec_correction_singulier": "Nous avons donc procédé {ACTION_CORRECTION} et à la réimpression du diplôme {DU_LAUREAT} portant le numéro de série suivant : {SERIES_NOUVELLES}.",
+  "cloture_avec_correction_pluriel": "Nous avons donc procédé {ACTION_CORRECTION} et à la réimpression des diplômes {DU_LAUREAT} portant les numéros de série suivants : {SERIES_NOUVELLES}.",
+  "cloture_sans_correction_singulier": "Nous avons donc procédé à la réimpression du diplôme {DU_LAUREAT} portant le numéro de série suivant : {SERIES_NOUVELLES}.",
+  "cloture_sans_correction_pluriel": "Nous avons donc procédé à la réimpression des diplômes {DU_LAUREAT} portant les numéros de série suivants : {SERIES_NOUVELLES}.",
+  "diplome_inchange_singulier": "Le numéro de diplôme demeure inchangé.",
+  "diplome_inchange_pluriel": "Les numéros de diplôme demeurent inchangés.",
+  "diplome_modifie_singulier": "Le nouveau numéro de diplôme est : {NOUVEAUX_NUMEROS_DIPLOMES}.",
+  "diplome_modifie_pluriel": "Les nouveaux numéros de diplôme sont : {NOUVEAUX_NUMEROS_DIPLOMES}.",
+  "ville_defaut": "Salé",
+  "formule_date": "Fait à {VILLE}, le {DATE_PV}",
+  "signataires": [
+    {
+      "nom": "Adil KAMEL",
+      "fonction": "Responsable de la Scolarité"
+    },
+    {
+      "nom": "Lina BENNANI",
+      "fonction": "Directrice de la Scolarité"
+    }
+  ]
+}

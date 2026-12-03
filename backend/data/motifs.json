@@ -1,0 +1,1176 @@
+[
+  {
+    "id": "MOTIF_001",
+    "libelle_original": "Erreur texte de références décrets en arabe",
+    "categorie": "Erreur_texte_references",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans le texte des références des décrets, rédigé en langue arabe, figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée dans le texte des références des décrets, rédigé en langue arabe, figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans le texte des références des décrets, rédigé en langue arabe, figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée dans le texte des références des décrets, rédigé en langue arabe, figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du texte des références des décrets en langue arabe",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_002",
+    "libelle_original": "Insertion logo ABET",
+    "categorie": "Mention_complementaire",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à l’insertion du logo ABET sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une mise à jour de sa présentation. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à l’insertion du logo ABET sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une mise à jour de leur présentation. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à l’insertion du logo ABET sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une mise à jour de sa présentation.",
+      "texte_pluriel": "Suite à l’insertion du logo ABET sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une mise à jour de leur présentation.",
+      "action_correction": "à l’insertion du logo ABET",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_003",
+    "libelle_original": "Annulé (Diplôme endommagé)",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la vérification de l’état des diplômes {PROMOTION}, il a été constaté que le diplôme portant le numéro de série {SERIE_ANCIENNE} est endommagé et ne peut plus être utilisé. Par conséquent, il est considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la vérification de l’état des diplômes {PROMOTION}, il a été constaté que les diplômes portant les numéros de série {SERIES_ANCIENNES} sont endommagés et ne peuvent plus être utilisés. Par conséquent, ils sont considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la vérification de l’état des diplômes {PROMOTION}, il a été constaté que le diplôme concerné est endommagé et ne peut plus être utilisé ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à la vérification de l’état des diplômes {PROMOTION}, il a été constaté que les diplômes concernés sont endommagés et ne peuvent plus être utilisés ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_004",
+    "libelle_original": "Intitulé de filière érroné",
+    "categorie": "Erreur_filiere_option",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans l’intitulé de la filière figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée dans l’intitulé de la filière figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans l’intitulé de la filière figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée dans l’intitulé de la filière figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction de l’intitulé du programme",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_005",
+    "libelle_original": "Mise à jour du texte de références décrets",
+    "categorie": "Erreur_texte_references",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une mise à jour du texte relatif aux références des décrets figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une mise à jour du texte relatif aux références des décrets figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une mise à jour du texte relatif aux références des décrets figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une mise à jour du texte relatif aux références des décrets figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la mise à jour du texte des références des décrets",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_006",
+    "libelle_original": "Papier diplôme endommagé",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Après vérification de l’état du support papier des diplômes {PROMOTION}, il a été constaté que le papier du diplôme portant le numéro de série {SERIE_ANCIENNE} est endommagé. Par conséquent, le diplôme concerné est considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Après vérification de l’état du support papier des diplômes {PROMOTION}, il a été constaté que le papier des diplômes portant les numéros de série {SERIES_ANCIENNES} est endommagé. Par conséquent, les diplômes concernés sont considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Après vérification de l’état du support papier des diplômes {PROMOTION}, il a été constaté que le papier du diplôme concerné est endommagé ; le diplôme concerné a donc été déclaré invalide.",
+      "texte_pluriel": "Après vérification de l’état du support papier des diplômes {PROMOTION}, il a été constaté que le papier des diplômes concernés est endommagé ; les diplômes concernés ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_007",
+    "libelle_original": "Saisie erronée de la date du jury : 26/07/2024 au lieu du 17/07/2024",
+    "categorie": "Erreur_date_jury_session",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une saisie erronée de la date du jury (26/07/2024 au lieu du 17/07/2024) sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une saisie erronée de la date du jury (26/07/2024 au lieu du 17/07/2024) sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une saisie erronée de la date du jury (26/07/2024 au lieu du 17/07/2024) sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une saisie erronée de la date du jury (26/07/2024 au lieu du 17/07/2024) sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction de la date du jury (17/07/2024 au lieu du 26/07/2024)",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_008",
+    "libelle_original": "Changement de l'option : ILSCM vers IM",
+    "categorie": "Erreur_filiere_option",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite au changement de l’option de ILSCM vers IM concernant le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une mise à jour de sa présentation. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite au changement de l’option de ILSCM vers IM concernant les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une mise à jour de leur présentation. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite au changement de l’option de ILSCM vers IM concernant le diplôme {PROMOTION}, le diplôme concerné a nécessité une mise à jour de sa présentation.",
+      "texte_pluriel": "Suite au changement de l’option de ILSCM vers IM concernant les diplômes {PROMOTION}, les diplômes concernés ont nécessité une mise à jour de leur présentation.",
+      "action_correction": "au changement de l’option (de ILSCM vers IM)",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_009",
+    "libelle_original": "Double impression",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une double impression survenue lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une double impression survenue lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une double impression survenue lors de l’impression des diplômes {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à une double impression survenue lors de l’impression des diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_010",
+    "libelle_original": "Diplôme endommagé",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un constat d’endommagement concernant le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un constat d’endommagement concernant les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un constat d’endommagement concernant le diplôme {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un constat d’endommagement concernant les diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_011",
+    "libelle_original": "Bourrage papier",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un incident de bourrage papier survenu lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un incident de bourrage papier survenu lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un incident de bourrage papier survenu lors de l’impression des diplômes {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un incident de bourrage papier survenu lors de l’impression des diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_012",
+    "libelle_original": "Duplicata pour perte de diplôme (Refus de visa par l'UM5)",
+    "categorie": "Duplicata",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Dans le cadre de l’établissement d’un duplicata pour perte de diplôme (refus de visa par l’UM5), le diplôme portant le numéro de série {SERIE_ANCIENNE} doit être remplacé par un duplicata. Par conséquent, le diplôme initial est déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Dans le cadre de l’établissement d’un duplicata pour perte de diplôme (refus de visa par l’UM5), les diplômes portant les numéros de série {SERIES_ANCIENNES} doivent être remplacés par des duplicata. Par conséquent, les diplômes initiaux sont déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Dans le cadre de l’établissement d’un duplicata pour perte de diplôme (refus de visa par l’UM5), le diplôme concerné doit être remplacé par un duplicata ; le diplôme initial a donc été déclaré invalide.",
+      "texte_pluriel": "Dans le cadre de l’établissement d’un duplicata pour perte de diplôme (refus de visa par l’UM5), les diplômes concernés doivent être remplacés par des duplicata ; les diplômes initiaux ont donc été déclarés invalides.",
+      "action_correction": "à l’établissement d’un duplicata",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Contexte administratif (perte, refus de visa UM5) à confirmer avant génération définitive.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_013",
+    "libelle_original": "Défaut parmétrage imprimante (Portrait)",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante (mode Portrait) survenu lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante (mode Portrait) survenu lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante (mode Portrait) survenu lors de l’impression des diplômes {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante (mode Portrait) survenu lors de l’impression des diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_014",
+    "libelle_original": "Impression inversée",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une impression inversée constatée lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une impression inversée constatée lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une impression inversée constatée lors de l’impression des diplômes {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à une impression inversée constatée lors de l’impression des diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_015",
+    "libelle_original": "Parmétrage imprimente (Portrait_FC)",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante (paramétrage « Portrait_FC ») survenu lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante (paramétrage « Portrait_FC ») survenu lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante (paramétrage « Portrait_FC ») survenu lors de l’impression des diplômes {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante (paramétrage « Portrait_FC ») survenu lors de l’impression des diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_016",
+    "libelle_original": "Annulé (Diplôme endommagé : Signature)",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un endommagement constaté au niveau de la signature du diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un endommagement constaté au niveau de la signature des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un endommagement constaté au niveau de la signature du diplôme {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un endommagement constaté au niveau de la signature des diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "La nature exacte de l’endommagement lié à la signature n’est pas précisée : à confirmer.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_017",
+    "libelle_original": "Annulé (Diplôme endommagé après signature)",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un endommagement constaté après la signature du diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un endommagement constaté après la signature des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un endommagement constaté après la signature du diplôme {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un endommagement constaté après la signature des diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_018",
+    "libelle_original": "Bourrage",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un incident de bourrage survenu lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un incident de bourrage survenu lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un incident de bourrage survenu lors de l’impression des diplômes {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un incident de bourrage survenu lors de l’impression des diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_019",
+    "libelle_original": "Diplôme endommagé (déchirré)",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Après vérification, il a été constaté que le diplôme portant le numéro de série {SERIE_ANCIENNE} est déchiré et ne peut plus être utilisé. Par conséquent, il est considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Après vérification, il a été constaté que les diplômes portant les numéros de série {SERIES_ANCIENNES} sont déchirés et ne peuvent plus être utilisés. Par conséquent, ils sont considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Après vérification, il a été constaté que le diplôme concerné est déchiré et ne peut plus être utilisé ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Après vérification, il a été constaté que les diplômes concernés sont déchirés et ne peuvent plus être utilisés ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_020",
+    "libelle_original": "Annulé (Défaut d'impression)",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un défaut d’impression constaté sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un défaut d’impression constaté sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un défaut d’impression constaté sur le diplôme {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un défaut d’impression constaté sur les diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_021",
+    "libelle_original": "Annulé (erreur de la date du jury et la session de diplomation.",
+    "categorie": "Erreur_date_jury_session",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans la date du jury et dans la session de diplomation figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée dans la date du jury et dans la session de diplomation figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "date_jury",
+        "session"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée dans la date du jury et dans la session de diplomation figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée dans la date du jury et dans la session de diplomation figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction de la date du jury et de la session de diplomation",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee",
+        "date_jury",
+        "session"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Les valeurs erronées ne sont pas précisées dans le motif : à confirmer.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_022",
+    "libelle_original": "Annulé (Erreur texte de références décrets en arabe))",
+    "categorie": "Erreur_texte_references",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à l’erreur constatée dans les références des décrets en arabe imprimées sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à l’erreur constatée dans les références des décrets en arabe imprimées sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à l’erreur constatée dans les références des décrets en arabe imprimées sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à l’erreur constatée dans les références des décrets en arabe imprimées sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction des références des décrets en arabe",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_023",
+    "libelle_original": "Changement de numéro de la CIN après visa du MES",
+    "categorie": "Changement_document_identite",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un changement de numéro de la carte d’identité nationale intervenu après le visa du MES concernant le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un changement de numéro de la carte d’identité nationale intervenu après le visa du MES concernant les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un changement de numéro de la carte d’identité nationale intervenu après le visa du MES concernant le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à un changement de numéro de la carte d’identité nationale intervenu après le visa du MES concernant les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la mise à jour du numéro de la carte d’identité nationale",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Le nouveau numéro n’est jamais repris dans le PV ; contexte administratif à confirmer.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_024",
+    "libelle_original": "Changement de numéro du passeport après visa du MES",
+    "categorie": "Changement_document_identite",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un changement de numéro du passeport intervenu après le visa du MES concernant le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un changement de numéro du passeport intervenu après le visa du MES concernant les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un changement de numéro du passeport intervenu après le visa du MES concernant le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à un changement de numéro du passeport intervenu après le visa du MES concernant les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la mise à jour du numéro du passeport",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Le nouveau numéro n’est jamais repris dans le PV ; contexte administratif à confirmer.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_025",
+    "libelle_original": "Correction de l'option : de \"Logistique Internationale\" vers \"Supply Chain Management\"",
+    "categorie": "Erreur_filiere_option",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la correction de l’option, de « Logistique Internationale » vers « Supply Chain Management », concernant le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une mise à jour de sa présentation. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la correction de l’option, de « Logistique Internationale » vers « Supply Chain Management », concernant les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une mise à jour de leur présentation. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la correction de l’option, de « Logistique Internationale » vers « Supply Chain Management », concernant le diplôme {PROMOTION}, le diplôme concerné a nécessité une mise à jour de sa présentation.",
+      "texte_pluriel": "Suite à la correction de l’option, de « Logistique Internationale » vers « Supply Chain Management », concernant les diplômes {PROMOTION}, les diplômes concernés ont nécessité une mise à jour de leur présentation.",
+      "action_correction": "à la correction de l’option (de « Logistique Internationale » vers « Supply Chain Management »)",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_026",
+    "libelle_original": "Correction du lieu de naissance en arabe",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la correction du lieu de naissance en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la correction du lieu de naissance en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la correction du lieu de naissance en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à la correction du lieu de naissance en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du lieu de naissance en arabe",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_027",
+    "libelle_original": "Correction du prénom en arabe",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la correction du prénom en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la correction du prénom en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la correction du prénom en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à la correction du prénom en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du prénom en arabe",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_028",
+    "libelle_original": "Diplôme endommagé suite à un bourrage papier survenu lors de l'impression du logo CTI chez Grapho Pub",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un bourrage papier survenu chez Grapho Pub lors de l’impression du logo CTI sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un bourrage papier survenu chez Grapho Pub lors de l’impression du logo CTI sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un bourrage papier survenu chez Grapho Pub lors de l’impression du logo CTI sur le diplôme {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un bourrage papier survenu chez Grapho Pub lors de l’impression du logo CTI sur les diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_029",
+    "libelle_original": "Défaut parmétrage imprimante",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante survenu lors de l’impression des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente une anomalie d’impression qui le rend inutilisable. Par conséquent, il est désormais considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante survenu lors de l’impression des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent une anomalie d’impression qui les rend inutilisables. Par conséquent, ils sont désormais considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un défaut de paramétrage de l’imprimante survenu lors de l’impression des diplômes {PROMOTION}, le diplôme concerné présente une anomalie d’impression ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un défaut de paramétrage de l’imprimante survenu lors de l’impression des diplômes {PROMOTION}, les diplômes concernés présentent une anomalie d’impression ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_030",
+    "libelle_original": "Dégradation de la qualité d'impression : texte difficilement lisible",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une dégradation de la qualité d’impression des diplômes {PROMOTION}, rendant le texte difficilement lisible, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente un texte difficilement lisible qui le rend inutilisable. Par conséquent, il est considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une dégradation de la qualité d’impression des diplômes {PROMOTION}, rendant le texte difficilement lisible, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent un texte difficilement lisible qui les rend inutilisables. Par conséquent, ils sont considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une dégradation de la qualité d’impression des diplômes {PROMOTION}, rendant le texte difficilement lisible, le diplôme concerné présente un texte difficilement lisible ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à une dégradation de la qualité d’impression des diplômes {PROMOTION}, rendant le texte difficilement lisible, les diplômes concernés présentent un texte difficilement lisible ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_031",
+    "libelle_original": "Dégradation de la qualité d'impression : texte difficilement lisible)",
+    "categorie": "Probleme_impression",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la constatation d’une dégradation de la qualité d’impression (texte difficilement lisible) sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} présente un texte difficilement lisible qui le rend inutilisable. Par conséquent, il est considéré comme invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la constatation d’une dégradation de la qualité d’impression (texte difficilement lisible) sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} présentent un texte difficilement lisible qui les rend inutilisables. Par conséquent, ils sont considérés comme invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la constatation d’une dégradation de la qualité d’impression (texte difficilement lisible) sur le diplôme {PROMOTION}, le diplôme concerné présente un texte difficilement lisible ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à la constatation d’une dégradation de la qualité d’impression (texte difficilement lisible) sur les diplômes {PROMOTION}, les diplômes concernés présentent un texte difficilement lisible ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_032",
+    "libelle_original": "Erreur au niveau de la date de naissance",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau de la date de naissance figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau de la date de naissance figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau de la date de naissance figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau de la date de naissance figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction de la date de naissance",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_033",
+    "libelle_original": "Erreur au niveau du lieu de naissance",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du lieu de naissance figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du lieu de naissance figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du lieu de naissance figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du lieu de naissance figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du lieu de naissance",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_034",
+    "libelle_original": "Erreur au niveau du nom en français (\"OUCHANE\" au lieu de \"OUCHEN\")",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du nom en français (« OUCHANE » au lieu de « OUCHEN ») figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du nom en français (« OUCHANE » au lieu de « OUCHEN ») figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du nom en français (« OUCHANE » au lieu de « OUCHEN ») figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du nom en français (« OUCHANE » au lieu de « OUCHEN ») figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du nom en français (« OUCHEN » au lieu de « OUCHANE »)",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_035",
+    "libelle_original": "Erreur au niveau du prénom en arabe",
+    "categorie": "Erreur_etat_civil",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du prénom en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du prénom en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à une erreur relevée au niveau du prénom en langue arabe figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à une erreur relevée au niveau du prénom en langue arabe figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction du prénom en arabe",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_036",
+    "libelle_original": "Manque de l'option sur le diplôme : \"International Accounting, Management Control and Auditing\"",
+    "categorie": "Erreur_filiere_option",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à l’absence de l’option « International Accounting, Management Control and Auditing » sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une mise à jour de sa présentation. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à l’absence de l’option « International Accounting, Management Control and Auditing » sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une mise à jour de leur présentation. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à l’absence de l’option « International Accounting, Management Control and Auditing » sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une mise à jour de sa présentation.",
+      "texte_pluriel": "Suite à l’absence de l’option « International Accounting, Management Control and Auditing » sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une mise à jour de leur présentation.",
+      "action_correction": "à l’ajout de l’option « International Accounting, Management Control and Auditing »",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_037",
+    "libelle_original": "Papier diplôme endommagé (Bourrage papier)",
+    "categorie": "Diplome_endommage",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à un bourrage papier ayant endommagé le papier des diplômes {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a été endommagé et est devenu inutilisable. Par conséquent, il est désormais considéré comme invalide, et il a été décidé d'annuler ce diplôme.",
+      "texte_pluriel": "Suite à un bourrage papier ayant endommagé le papier des diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont été endommagés et sont devenus inutilisables. Par conséquent, ils sont désormais considérés comme invalides, et il a été décidé d'annuler ces diplômes.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": false
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à un bourrage papier ayant endommagé le papier des diplômes {PROMOTION}, le diplôme concerné a été endommagé et est devenu inutilisable ; il a donc été déclaré invalide.",
+      "texte_pluriel": "Suite à un bourrage papier ayant endommagé le papier des diplômes {PROMOTION}, les diplômes concernés ont été endommagés et sont devenus inutilisables ; ils ont donc été déclarés invalides.",
+      "action_correction": null,
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": false
+    },
+    "note_validation": "",
+    "statut": "valide"
+  },
+  {
+    "id": "MOTIF_038",
+    "libelle_original": "Signature du président dans la case de la signature de l'Université Mohammed V",
+    "categorie": "Erreur_signature",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à l’apposition de la signature du président dans la case réservée à la signature de l’Université Mohammed V sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à l’apposition de la signature du président dans la case réservée à la signature de l’Université Mohammed V sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à l’apposition de la signature du président dans la case réservée à la signature de l’Université Mohammed V sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à l’apposition de la signature du président dans la case réservée à la signature de l’Université Mohammed V sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la correction de l’emplacement de la signature",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Mesure de correction exacte (nouvelle signature ?) à confirmer.",
+    "statut": "a_verifier"
+  },
+  {
+    "id": "MOTIF_039",
+    "libelle_original": "Supression d'un membre de « Directeur de thèse »",
+    "categorie": "Composition_jury_these",
+    "annulation": {
+      "titre": "PV d’annulation des diplômes",
+      "texte_singulier": "Suite à la suppression d’un membre de la mention « Directeur de thèse » figurant sur le diplôme {PROMOTION}, le diplôme portant le numéro de série {SERIE_ANCIENNE} a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, le diplôme initial a été déclaré invalide et son annulation a été décidée.",
+      "texte_pluriel": "Suite à la suppression d’un membre de la mention « Directeur de thèse » figurant sur les diplômes {PROMOTION}, les diplômes portant les numéros de série {SERIES_ANCIENNES} ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent. Par conséquent, les diplômes initiaux ont été déclarés invalides et leur annulation a été décidée.",
+      "champs_obligatoires": [
+        "ancienne_serie"
+      ],
+      "validation_requise": true
+    },
+    "reimpression": {
+      "titre": "PV de réimpression des diplômes",
+      "texte_singulier": "Suite à la suppression d’un membre de la mention « Directeur de thèse » figurant sur le diplôme {PROMOTION}, le diplôme concerné a nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "texte_pluriel": "Suite à la suppression d’un membre de la mention « Directeur de thèse » figurant sur les diplômes {PROMOTION}, les diplômes concernés ont nécessité une rectification afin de garantir l’exactitude des informations qui y figurent.",
+      "action_correction": "à la suppression d’un membre de la mention « Directeur de thèse »",
+      "champs_obligatoires": [
+        "ancienne_serie",
+        "nouvelle_serie",
+        "ancien_diplome",
+        "filiere",
+        "annee"
+      ],
+      "validation_requise": true
+    },
+    "note_validation": "Le membre supprimé n’est pas identifié dans le motif : à confirmer.",
+    "statut": "a_verifier"
+  }
+]

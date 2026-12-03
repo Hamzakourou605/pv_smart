@@ -1,0 +1,482 @@
+"""
+Backend Flask pour DiplomaFlow / pv_gemerartiom.
+Lancement direct sans environnement virtuel :
+    python app.py
+"""
+from __future__ import annotations
+
+import io
+import os
+import uuid
+import zipfile
+from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_file
+from flask_cors import CORS
+
+# Charger backend/.env avant d'importer les services
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+from app.database.connection import get_db, ensure_indexes
+from app.services.docx_builder import render_docx
+from app.services.importer import parse as parse_excel
+from app.services.motif_classifier import get_classifier
+from app.services.motif_library import MotifIndex, load_motifs, load_structures
+from app.services.pv_builder import build_content as build_pv_content
+from app.services.quality import build_context, evaluate as evaluate_diploma
+from app.services.templates_service import seed as seed_templates_if_empty
+from app.services.text import norm
+
+app = Flask(__name__)
+CORS(app, resources={r"/api/*": {"origins": "*"}})
+
+_MEMORY_DIPLOMAS: list[dict] = []
+_MEMORY_PVS: list[dict] = []
+_MEMORY_IMPORTS: list[dict] = []
+_MONGO_CHECKED = False
+_MONGO_OK = False
+
+
+def _get_mongo_db():
+    """Retourne la base MongoDB Atlas si configurée et accessible, sinon None (mode mémoire)."""
+    global _MONGO_CHECKED, _MONGO_OK
+    if not os.getenv("MONGODB_URI"):
+        return None
+    if _MONGO_CHECKED and not _MONGO_OK:
+        return None
+    try:
+        db = get_db()
+        if not _MONGO_CHECKED:
+            db.command("ping")
+            ensure_indexes(db)
+            seed_templates_if_empty(db)
+            if db["motifs"].count_documents({}) == 0:
+                motifs = load_motifs()
+                if motifs:
+                    db["motifs"].insert_many([{**m} for m in motifs])
+            _MONGO_CHECKED = True
+            _MONGO_OK = True
+        return db
+    except Exception as exc:
+        app.logger.warning("MongoDB Atlas inaccessible, bascule en mode mémoire : %s", exc)
+        _MONGO_CHECKED = True
+        _MONGO_OK = False
+        return None
+
+
+def _load_word_reference_text() -> str:
+    """Charge le texte du fichier Word de référence s'il existe à la racine du projet."""
+    try:
+        from docx import Document
+        for p in BASE_DIR.parent.glob("*.docx"):
+            doc = Document(str(p))
+            return "\n".join(par.text.strip() for par in doc.paragraphs if par.text.strip())
+    except Exception:
+        pass
+    return ""
+
+
+_WORD_REF_TEXT = _load_word_reference_text()
+
+
+def _get_motif_and_structure(motif_id: str, pv_type: str):
+    motifs = {m["id"]: m for m in load_motifs()}
+    motif = motifs.get(motif_id) or (list(motifs.values())[0] if motifs else None)
+    structures = load_structures()
+    structure = structures.get(pv_type) or structures.get(f"pv_{pv_type}") or {}
+    return motif, structure
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({"status": "ok", "backend": "flask", "ml": "tfidf+logreg+cosine"})
+
+
+@app.get("/api/health/db")
+def health_db():
+    db = _get_mongo_db()
+    if db is not None:
+        return jsonify({"ok": True, "message": "MongoDB Atlas connecté"})
+    return jsonify({"ok": True, "message": "Mode local (mémoire)"})
+
+
+@app.get("/api/motifs")
+def list_motifs():
+    motifs = load_motifs()
+    return jsonify({"motifs": motifs, "total": len(motifs)})
+
+
+@app.post("/api/classify")
+def classify_motif():
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text", "")).strip()
+    if not text:
+        return jsonify({"error": "Le champ 'text' est requis."}), 400
+    clf = get_classifier()
+    result = clf.classify(text, top_k=3)
+    return jsonify(result)
+
+
+@app.post("/api/import")
+def import_excel():
+    if "file" not in request.files:
+        return jsonify({"error": "Aucun fichier Excel fourni (champ 'file')."}), 400
+    f = request.files["file"]
+    content = f.read()
+    if not content:
+        return jsonify({"error": "Le fichier est vide."}), 400
+
+    motifs_list = load_motifs()
+    motifs_by_id = {m["id"]: m for m in motifs_list}
+    parsed = parse_excel(content, f.filename or "import.xlsx", MotifIndex(motifs_list))
+    rows = parsed.get("rows", [])
+    clf = get_classifier()
+    ctx = build_context(rows)
+
+    # Supprimer l'ancien Excel lors d'un nouvel import
+    _MEMORY_DIPLOMAS.clear()
+    _MEMORY_PVS.clear()
+
+    enriched_rows = []
+    groups_map: dict[tuple[str, str], list[dict]] = defaultdict(list)
+
+    for row in rows:
+        raw_motif = str(row.get("motif_original") or row.get("motif_brut") or row.get("motif") or "").strip()
+        exact_id = row.get("motif_id")
+        if exact_id and exact_id in motifs_by_id:
+            m_obj = motifs_by_id[exact_id]
+            row["motif_id"] = exact_id
+            row["motif_libelle"] = m_obj["libelle_original"]
+            row["ml_methode"] = "exact"
+            row["ml_confiance"] = 1.0
+            row["ml_suggestions"] = [{"motif_id": exact_id, "libelle_original": row["motif_libelle"], "score": 1.0}]
+            row["coherent_word"] = True
+            row["word_statut"] = "Cohérent (modèle Word officiel)"
+        else:
+            cls_res = clf.classify(raw_motif)
+            row["motif_id"] = cls_res["motif_id"] or "MOTIF_001"
+            row["motif_libelle"] = cls_res["libelle_original"] or raw_motif
+            row["ml_methode"] = cls_res["methode"]
+            row["ml_confiance"] = cls_res["confiance"]
+            row["ml_suggestions"] = cls_res["suggestions"]
+            is_high = float(cls_res["confiance"] or 0) >= 0.70
+            row["coherent_word"] = is_high
+            row["word_statut"] = (
+                "Cohérent (proposition ML haute confiance)"
+                if is_high
+                else "Non cohérent / À vérifier (absent du référentiel Word)"
+            )
+
+        qual = evaluate_diploma(row, ctx)
+        row["qualite_statut"] = qual.get("statut", "A_VERIFIER")
+        row["qualite_raisons"] = qual.get("raisons", [])
+
+        enriched_rows.append(row)
+        filiere_key = norm(row.get("code_filiere") or row.get("filiere") or "non renseignee")
+        groups_map[(filiere_key, str(row["motif_id"]))].append(row)
+
+    _MEMORY_DIPLOMAS.extend(enriched_rows)
+
+    q_counts = Counter(r.get("qualite_statut", "A_VERIFIER") for r in enriched_rows)
+    imp_record = {
+        "import_id": str(uuid.uuid4())[:8].upper(),
+        "filename": f.filename or "import.xlsx",
+        "sheet": parsed.get("sheet", ""),
+        "total_rows": len(enriched_rows),
+        "valides": q_counts.get("VALIDE", 0),
+        "a_verifier": q_counts.get("A_VERIFIER", 0),
+        "incomplets": q_counts.get("INCOMPLET", 0),
+        "incoherents": q_counts.get("INCOHERENT", 0),
+        "statut": "Analysé",
+        "created_at": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M"),
+    }
+    _MEMORY_IMPORTS.insert(0, imp_record)
+
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["diplomas"].delete_many({})
+            db["pv_generes"].delete_many({})
+            if enriched_rows:
+                # Éviter les doublons sur l'index unique ancienne_serie lors de l'insertion
+                seen_s = set()
+                docs = []
+                for r in enriched_rows:
+                    s = r.get("ancienne_serie")
+                    if s and s not in seen_s:
+                        seen_s.add(s)
+                        docs.append({**r, "import_id": imp_record["import_id"]})
+                if docs:
+                    db["diplomas"].insert_many(docs)
+            db["imports"].insert_one({**imp_record})
+        except Exception as exc:
+            app.logger.warning("Erreur écriture MongoDB Atlas (import) : %s", exc)
+
+    groups = []
+    for (filiere_key, motif_id), items in groups_map.items():
+        first_filiere = next((i.get("filiere") for i in items if i.get("filiere")), "") or "Non renseignée"
+        first_code = next((i.get("code_filiere") for i in items if i.get("code_filiere")), "")
+        first_annee = next((i.get("annee") for i in items if i.get("annee")), "") or "2025"
+        # Détecter la date d'édition depuis le fichier Excel (format JJ/MM/AAAA)
+        raw_ed = next((i.get("date_edition") for i in items if i.get("date_edition")), "")
+        date_ed_fr = ""
+        if raw_ed:
+            date_ed_fr = _parse_date_pv(raw_ed).strftime("%d/%m/%Y")
+        motif_lib = items[0].get("motif_libelle", motif_id)
+        groups.append({
+            "group_key": f"{filiere_key}|{motif_id}",
+            "filiere": first_filiere,
+            "code_filiere": first_code,
+            "annee": first_annee,
+            "date_edition": date_ed_fr,
+            "motif_id": motif_id,
+            "motif_libelle": motif_lib,
+            "ml_methode": items[0].get("ml_methode", "exact"),
+            "ml_confiance": items[0].get("ml_confiance", 1.0),
+            "coherent_word": all(bool(i.get("coherent_word")) for i in items),
+            "word_statut": items[0].get("word_statut", "Cohérent (modèle Word officiel)"),
+            "count": len(items),
+            "diplomas": items,
+        })
+
+    return jsonify({
+        "import_id": imp_record["import_id"],
+        "filename": f.filename,
+        "sheet": parsed.get("sheet", ""),
+        "mapping": parsed.get("mapping", {}),
+        "colonnes_manquantes": parsed.get("colonnes_manquantes", []),
+        "quality_summary": dict(q_counts),
+        "total": len(enriched_rows),
+        "columns_detected": list((parsed.get("mapping") or {}).keys()),
+        "groups": groups,
+        "rows": enriched_rows,
+    })
+
+
+def _parse_date_pv(raw: str) -> date:
+    raw = (raw or "").strip()
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            continue
+    return datetime.now().date()
+
+
+def _sanitize_diplomas_for_pv(diplomas: list[dict]) -> list[dict]:
+    """Assure que chaque diplôme d'un groupe fusionné a des valeurs cohérentes pour la génération."""
+    if not diplomas:
+        return []
+    canon_filiere = next((d.get("filiere") for d in diplomas if d.get("filiere")), "") or "Filière non renseignée"
+    canon_code = next((d.get("code_filiere") for d in diplomas if d.get("code_filiere")), "")
+    canon_annee = next((d.get("annee") for d in diplomas if d.get("annee")), "") or "2025"
+    canon_option = next((d.get("option") for d in diplomas if d.get("option")), "") or "N/A"
+    canon_jury = next((d.get("date_jury") for d in diplomas if d.get("date_jury")), "") or "N/A"
+    canon_session = next((d.get("session") for d in diplomas if d.get("session")), "") or "N/A"
+
+    sanitized = []
+    seen_old = set()
+    seen_new = set()
+    for idx, d in enumerate(diplomas, start=1):
+        item = dict(d)
+        old_s = str(item.get("ancienne_serie") or item.get("serie") or f"SERIE_{idx}").strip()
+        if old_s in seen_old:
+            old_s = f"{old_s}_{idx}"
+        seen_old.add(old_s)
+        item["ancienne_serie"] = old_s
+
+        new_s = str(item.get("nouvelle_serie") or old_s).strip()
+        if new_s in seen_new:
+            new_s = f"{new_s}_{idx}"
+        seen_new.add(new_s)
+        item["nouvelle_serie"] = new_s
+
+        if not item.get("ancien_diplome"):
+            item["ancien_diplome"] = item.get("diplome") or f"DIP_{idx}"
+        item["filiere"] = canon_filiere
+        item["code_filiere"] = canon_code
+        item["annee"] = canon_annee
+        item["option"] = item.get("option") or canon_option
+        item["date_jury"] = item.get("date_jury") or canon_jury
+        item["session"] = item.get("session") or canon_session
+        sanitized.append(item)
+    return sanitized
+
+
+@app.post("/api/pv/generate")
+def generate_pv():
+    data = request.get_json(silent=True) or {}
+    diplomas = _sanitize_diplomas_for_pv(data.get("diplomas") or [])
+    motif_id = data.get("motif_id") or (diplomas[0].get("motif_id") if diplomas else "MOTIF_001")
+    pv_type = data.get("type_pv") or "both"  # 'annulation', 'reimpression', 'both'
+    excel_date = next((d.get("date_edition") for d in diplomas if d.get("date_edition")), "")
+    date_edition = data.get("date_edition") or excel_date or datetime.now().strftime("%d/%m/%Y")
+    ville = data.get("ville") or os.getenv("PV_VILLE", "Salé")
+
+    if not diplomas:
+        return jsonify({"error": "Aucun diplôme fourni pour générer le PV."}), 400
+
+    date_pv_obj = _parse_date_pv(date_edition)
+    results = {}
+
+    types_to_build = ["annulation", "reimpression"] if pv_type == "both" else [pv_type]
+    for t in types_to_build:
+        motif_obj, structure_obj = _get_motif_and_structure(motif_id, t)
+        built_res = build_pv_content(
+            t,
+            diplomas,
+            motif_obj,
+            structure_obj,
+            {"date_pv": date_pv_obj, "ville": ville},
+        )
+        if built_res.get("erreurs"):
+            return jsonify({"error": " | ".join(built_res["erreurs"])}), 400
+        contenu = built_res.get("contenu", {})
+        pv_id = str(uuid.uuid4())
+        doc = {
+            "pv_id": pv_id,
+            "reference": f"PV-{pv_id[:8].upper()}",
+            "type_pv": t,
+            "motif_id": motif_id,
+            "filiere": diplomas[0].get("filiere", ""),
+            "annee": diplomas[0].get("annee", ""),
+            "date_edition": date_edition,
+            "ville": ville,
+            "count": len(diplomas),
+            "series_anciennes": [d.get("ancienne_serie") for d in diplomas],
+            "contenu": contenu,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        _MEMORY_PVS.insert(0, doc)
+        db = _get_mongo_db()
+        if db is not None:
+            try:
+                db["pv_generes"].insert_one({**doc})
+            except Exception as exc:
+                app.logger.warning("Erreur écriture MongoDB Atlas (pv_generes) : %s", exc)
+        results[t] = {"pv_id": pv_id, **contenu}
+
+    return jsonify({"status": "ok", "pvs": results})
+
+
+@app.post("/api/pv/download")
+def download_pv():
+    data = request.get_json(silent=True) or {}
+    diplomas = _sanitize_diplomas_for_pv(data.get("diplomas") or [])
+    motif_id = data.get("motif_id") or (diplomas[0].get("motif_id") if diplomas else "MOTIF_001")
+    pv_type = data.get("type_pv") or "both"
+    excel_date = next((d.get("date_edition") for d in diplomas if d.get("date_edition")), "")
+    date_edition = data.get("date_edition") or excel_date or datetime.now().strftime("%d/%m/%Y")
+    ville = data.get("ville") or os.getenv("PV_VILLE", "Salé")
+
+    if not diplomas:
+        return jsonify({"error": "Aucun diplôme fourni."}), 400
+
+    date_pv_obj = _parse_date_pv(date_edition)
+
+    if pv_type in ("annulation", "reimpression"):
+        motif_obj, structure_obj = _get_motif_and_structure(motif_id, pv_type)
+        built_res = build_pv_content(
+            pv_type,
+            diplomas,
+            motif_obj,
+            structure_obj,
+            {"date_pv": date_pv_obj, "ville": ville},
+        )
+        docx_bytes = render_docx(built_res.get("contenu", {}))
+        filename = f"PV_{pv_type}_{motif_id}.docx"
+        return send_file(
+            io.BytesIO(docx_bytes),
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            as_attachment=True,
+            download_name=filename,
+        )
+
+    # Sinon ZIP contenant Annulation + Réimpression
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for t in ("annulation", "reimpression"):
+            motif_obj, structure_obj = _get_motif_and_structure(motif_id, t)
+            built_res = build_pv_content(
+                t,
+                diplomas,
+                motif_obj,
+                structure_obj,
+                {"date_pv": date_pv_obj, "ville": ville},
+            )
+            docx_bytes = render_docx(built_res.get("contenu", {}))
+            zf.writestr(f"PV_{t}_{motif_id}.docx", docx_bytes)
+    zip_buf.seek(0)
+    return send_file(
+        zip_buf,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=f"PV_{motif_id}.zip",
+    )
+
+
+@app.get("/api/stats")
+def get_stats():
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            diplomas = list(db["diplomas"].find({}, {"_id": 0}))
+            pvs = list(db["pv_generes"].find({}, {"_id": 0}))
+            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(10))
+        except Exception:
+            diplomas, pvs, imports = _MEMORY_DIPLOMAS, _MEMORY_PVS, _MEMORY_IMPORTS[:10]
+    else:
+        diplomas, pvs, imports = _MEMORY_DIPLOMAS, _MEMORY_PVS, _MEMORY_IMPORTS[:10]
+
+    by_filiere = Counter(d.get("filiere") or "Non renseignée" for d in diplomas)
+    by_type = Counter(p.get("type_pv") or "annulation" for p in pvs)
+    by_motif = Counter(d.get("motif_libelle") or d.get("motif_id") or "Inconnu" for d in diplomas)
+    by_quality = Counter(d.get("qualite_statut") or "A_VERIFIER" for d in diplomas)
+
+    auto_count = sum(1 for d in diplomas if d.get("ml_methode") == "exact" or float(d.get("ml_confiance") or 0) >= 0.7)
+    a_verifier = sum(1 for d in diplomas if d.get("ml_methode") != "exact" and float(d.get("ml_confiance") or 0) < 0.7)
+
+    return jsonify({
+        "total_diplomas": len(diplomas),
+        "total_pvs": len(pvs),
+        "pv_annulation": by_type.get("annulation", 0),
+        "pv_reimpression": by_type.get("reimpression", 0),
+        "motifs_a_verifier": a_verifier,
+        "taux_auto": round((auto_count / len(diplomas)) * 100) if diplomas else 0,
+        "traitements_count": len(imports),
+        "recent_imports": imports,
+        "pv_par_filiere": [{"name": k, "count": v} for k, v in by_filiere.most_common(10)],
+        "types_pv": [{"name": k, "count": v} for k, v in by_type.items()],
+        "motifs_frequents": [{"name": k, "count": v} for k, v in by_motif.most_common(10)],
+        "qualite_donnees": [{"name": k, "count": v} for k, v in by_quality.items()],
+    })
+
+
+@app.get("/api/history")
+def get_history():
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(50))
+            pvs = list(db["pv_generes"].find({}, {"_id": 0}).sort("created_at", -1).limit(50))
+            return jsonify({"imports": imports, "pvs": pvs})
+        except Exception:
+            pass
+    return jsonify({
+        "imports": _MEMORY_IMPORTS[:50],
+        "pvs": _MEMORY_PVS[:50],
+    })
+
+
+@app.get("/api/pvs")
+def list_pvs():
+    return jsonify({"pvs": _MEMORY_PVS[:50]})
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8000"))
+    app.run(host="0.0.0.0", port=port, debug=True, use_reloader=False)
