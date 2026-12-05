@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import os
+import time
 import uuid
 import zipfile
 from collections import Counter, defaultdict
@@ -36,17 +37,20 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 _MEMORY_DIPLOMAS: list[dict] = []
 _MEMORY_PVS: list[dict] = []
+_MEMORY_PV_LOGS: list[dict] = []
 _MEMORY_IMPORTS: list[dict] = []
 _MEMORY_LOGINS: dict[str, dict] = {}
+_MEMORY_ONLINE: dict[str, dict] = {}
 _MONGO_CHECKED = False
 _MONGO_OK = False
 
-USERS_DB = {
+DEFAULT_USERS_DB = {
     "intissar essakiati": {"username": "intissar essakiati", "full_name": "Intissar Essakiati", "password": "ESSA@2026essa!", "role": "operateur"},
     "hamza kourou": {"username": "hamza kourou", "full_name": "Hamza Kourou", "password": "HAM@2026ham!", "role": "admin"},
     "adil kamel": {"username": "Adil KAMEL", "full_name": "Adil KAMEL", "password": "AD@2026!", "role": "operateur"},
     "admin": {"username": "admin", "full_name": "Administrateur", "password": "HAM@2026ham!", "role": "admin"},
 }
+_MEMORY_USERS: dict[str, dict] = {k: dict(v) for k, v in DEFAULT_USERS_DB.items()}
 
 
 def _get_mongo_db():
@@ -99,16 +103,69 @@ def _get_motif_and_structure(motif_id: str, pv_type: str):
     return motif, structure
 
 
+def _get_users_map() -> dict[str, dict]:
+    """Retourne le dictionnaire des utilisateurs (MongoDB si dispo, sinon mémoire)."""
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            col = db["users"]
+            if col.count_documents({}) == 0:
+                col.insert_many([{"key": k, **v} for k, v in DEFAULT_USERS_DB.items()])
+            loaded: dict[str, dict] = {}
+            for doc in col.find({}, {"_id": 0}):
+                k = (doc.get("key") or doc.get("username") or "").strip().lower()
+                if k:
+                    loaded[k] = {
+                        "username": doc.get("username", k),
+                        "full_name": doc.get("full_name", k),
+                        "password": doc.get("password", ""),
+                        "role": doc.get("role", "operateur"),
+                    }
+            if loaded:
+                _MEMORY_USERS.clear()
+                _MEMORY_USERS.update(loaded)
+                return loaded
+        except Exception:
+            pass
+    return _MEMORY_USERS
+
+
+def _mark_user_activity(raw_user: str, is_online: bool = True) -> None:
+    """Met à jour l'état de présence en ligne d'un utilisateur."""
+    key = (raw_user or "").strip().lower()
+    if not key or key == "anonyme":
+        return
+    now_ts = time.time()
+    now_str = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M")
+    _MEMORY_ONLINE[key] = {
+        "last_seen_ts": now_ts,
+        "last_seen": now_str,
+        "is_online": is_online,
+    }
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["user_activity"].update_one(
+                {"username": key},
+                {"$set": {"last_seen_ts": now_ts, "last_seen": now_str, "is_online": is_online}},
+                upsert=True,
+            )
+        except Exception:
+            pass
+
+
 @app.post("/api/auth/login")
 def auth_login():
     data = request.get_json(silent=True) or {}
     raw_user = str(data.get("username", "")).strip().lower()
     password = str(data.get("password", ""))
-    user = USERS_DB.get(raw_user)
+    users_map = _get_users_map()
+    user = users_map.get(raw_user)
     if not user or user["password"] != password:
         return jsonify({"error": "Identifiant ou mot de passe incorrect."}), 401
 
     now_str = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M")
+    _mark_user_activity(raw_user, is_online=True)
     if raw_user != "admin":
         prev = _MEMORY_LOGINS.get(raw_user, {"count": 0, "last_login": ""})
         _MEMORY_LOGINS[raw_user] = {
@@ -133,54 +190,245 @@ def auth_login():
     })
 
 
+@app.post("/api/auth/ping")
+def auth_ping():
+    raw_user = (request.headers.get("X-User") or (request.get_json(silent=True) or {}).get("username") or "").strip().lower()
+    if raw_user:
+        _mark_user_activity(raw_user, is_online=True)
+    return jsonify({"status": "ok"})
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    raw_user = (request.headers.get("X-User") or (request.get_json(silent=True) or {}).get("username") or "").strip().lower()
+    if raw_user:
+        _mark_user_activity(raw_user, is_online=False)
+    return jsonify({"status": "ok"})
+
+
+@app.get("/api/admin/users")
+def admin_list_users():
+    users_map = _get_users_map()
+    return jsonify({
+        "users": [
+            {
+                "key": k,
+                "username": u["username"],
+                "full_name": u["full_name"],
+                "role": u["role"],
+            }
+            for k, u in users_map.items()
+        ]
+    })
+
+
+@app.post("/api/admin/users")
+def admin_create_user():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip()
+    full_name = str(data.get("full_name", "")).strip() or username
+    password = str(data.get("password", "")).strip()
+    role = str(data.get("role", "operateur")).strip().lower()
+    if role not in ("operateur", "admin"):
+        role = "operateur"
+
+    key = username.lower()
+    if not key or not password:
+        return jsonify({"error": "Identifiant et mot de passe obligatoires."}), 400
+
+    users_map = _get_users_map()
+    if key in users_map:
+        return jsonify({"error": "Cet identifiant existe déjà."}), 409
+
+    user_doc = {
+        "username": username,
+        "full_name": full_name,
+        "password": password,
+        "role": role,
+    }
+    _MEMORY_USERS[key] = dict(user_doc)
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["users"].update_one({"key": key}, {"$set": {"key": key, **user_doc}}, upsert=True)
+        except Exception:
+            pass
+    return jsonify({"status": "ok", "user": {"key": key, "username": username, "full_name": full_name, "role": role}}), 201
+
+
+@app.put("/api/admin/users/<path:target_user>/password")
+def admin_change_password(target_user: str):
+    data = request.get_json(silent=True) or {}
+    new_password = str(data.get("password", "")).strip()
+    if len(new_password) < 4:
+        return jsonify({"error": "Le mot de passe doit contenir au moins 4 caractères."}), 400
+
+    key = target_user.strip().lower()
+    users_map = _get_users_map()
+    if key not in users_map:
+        return jsonify({"error": "Utilisateur introuvable."}), 404
+
+    _MEMORY_USERS[key] = {**users_map[key], "password": new_password}
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["users"].update_one({"key": key}, {"$set": {"password": new_password}})
+        except Exception:
+            pass
+    return jsonify({"status": "ok"})
+
+
+@app.delete("/api/admin/users/<path:target_user>")
+def admin_delete_user(target_user: str):
+    key = target_user.strip().lower()
+    if key == "admin":
+        return jsonify({"error": "Impossible de supprimer le compte admin principal."}), 400
+    users_map = _get_users_map()
+    if key not in users_map:
+        return jsonify({"error": "Utilisateur introuvable."}), 404
+
+    _MEMORY_USERS.pop(key, None)
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["users"].delete_one({"key": key})
+        except Exception:
+            pass
+    return jsonify({"status": "ok"})
+
+
 @app.get("/api/admin/overview")
 def admin_overview():
     db = _get_mongo_db()
+    users_map = _get_users_map()
     activity = dict(_MEMORY_LOGINS)
+    online_map = dict(_MEMORY_ONLINE)
     imports = list(_MEMORY_IMPORTS)
+    pv_logs = list(_MEMORY_PV_LOGS) + list(_MEMORY_PVS)
+
     if db is not None:
         try:
             for doc in db["user_activity"].find({}, {"_id": 0}):
                 u = (doc.get("username") or "").lower()
                 if u:
                     activity[u] = {"count": doc.get("count", 0), "last_login": doc.get("last_login", "")}
-            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(200))
+                    if doc.get("last_seen_ts") is not None:
+                        online_map[u] = {
+                            "last_seen_ts": float(doc.get("last_seen_ts") or 0),
+                            "last_seen": doc.get("last_seen", ""),
+                            "is_online": bool(doc.get("is_online", False)),
+                        }
+            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(500))
+            db_pv_logs = list(db["pv_logs"].find({}, {"_id": 0}).sort("created_at", -1).limit(500))
+            db_pvs = list(db["pv_generes"].find({}, {"_id": 0}).sort("created_at", -1).limit(500))
+            pv_logs = db_pv_logs + db_pvs
         except Exception:
             pass
 
-    tracked_keys = ["intissar essakiati", "hamza kourou", "adil kamel"]
+    now_ts = time.time()
+    tracked_keys = [k for k in users_map.keys() if k != "admin"]
     users_summary = []
     active_users = 0
     total_logins = 0
+    total_online = 0
+    global_motifs_counter: Counter = Counter()
+    global_series_total = 0
+    global_pvs_total = 0
+    global_rows_total = 0
+
     for k in tracked_keys:
-        u_info = USERS_DB[k]
+        u_info = users_map[k]
         act = activity.get(k, {"count": 0, "last_login": ""})
+        onl = online_map.get(k, {"last_seen_ts": 0, "last_seen": "", "is_online": False})
+        is_online_now = bool(onl.get("is_online")) and (now_ts - float(onl.get("last_seen_ts") or 0) < 120)
+        if is_online_now:
+            total_online += 1
+
+        user_imports = [i for i in imports if (i.get("owner") or "").lower() == k]
         user_files = [
             {
                 "filename": i.get("filename"),
                 "created_at": i.get("created_at"),
                 "total_rows": i.get("total_rows", 0),
+                "groups_count": i.get("groups_count", 0),
+                "series_count": i.get("series_count", i.get("total_rows", 0)),
+                "motifs_count": i.get("motifs_count", 0),
             }
-            for i in imports
-            if (i.get("owner") or "").lower() == k
+            for i in user_imports
         ]
-        if act["count"] > 0 or len(user_files) > 0:
+
+        user_motifs_counter: Counter = Counter()
+        user_series_count = 0
+        user_rows_count = 0
+        for imp in user_imports:
+            user_rows_count += int(imp.get("total_rows") or 0)
+            user_series_count += int(imp.get("series_count") or imp.get("total_rows") or 0)
+            mb = imp.get("motifs_breakdown") or {}
+            if isinstance(mb, dict):
+                for m_name, m_cnt in mb.items():
+                    user_motifs_counter[m_name] += int(m_cnt or 0)
+                    global_motifs_counter[m_name] += int(m_cnt or 0)
+
+        user_pvs_events = [p for p in pv_logs if (p.get("owner") or "").lower() == k]
+        user_pvs_count = sum(int(p.get("pv_count") or 1) for p in user_pvs_events)
+        user_annul = sum(
+            2 if p.get("type_pv") == "both" else (1 if p.get("type_pv") == "annulation" else 0)
+            for p in user_pvs_events
+        )
+        # Note: when type_pv == "both", 1 annulation + 1 reimpression
+        user_annul = sum(1 for p in user_pvs_events if p.get("type_pv") in ("annulation", "both"))
+        user_reimp = sum(1 for p in user_pvs_events if p.get("type_pv") in ("reimpression", "both"))
+
+        if act["count"] > 0 or len(user_files) > 0 or user_pvs_count > 0:
             active_users += 1
         total_logins += act["count"]
+        global_series_total += user_series_count
+        global_pvs_total += user_pvs_count
+        global_rows_total += user_rows_count
+
         users_summary.append({
             "username": u_info["username"],
             "full_name": u_info["full_name"],
+            "role": u_info.get("role", "operateur"),
+            "online": is_online_now,
+            "last_seen": onl.get("last_seen") or act["last_login"] or "Jamais connecté",
             "login_count": act["count"],
             "last_login": act["last_login"] or "Jamais connecté",
             "files_count": len(user_files),
             "files": user_files,
+            "pvs_count": user_pvs_count,
+            "pvs_annulation": user_annul,
+            "pvs_reimpression": user_reimp,
+            "series_count": user_series_count,
+            "rows_count": user_rows_count,
+            "motifs_count": len(user_motifs_counter),
+            "motifs_list": [{"name": m, "count": c} for m, c in user_motifs_counter.most_common(10)],
         })
+
+    users_chart = [
+        {
+            "name": u["full_name"].split()[0] if u["full_name"] else u["username"],
+            "full_name": u["full_name"],
+            "pvs": u["pvs_count"],
+            "files": u["files_count"],
+            "series": u["series_count"],
+            "logins": u["login_count"],
+        }
+        for u in users_summary
+    ]
 
     return jsonify({
         "total_users_active": active_users,
         "total_accounts": len(tracked_keys),
+        "total_online": total_online,
         "total_logins": total_logins,
         "total_files": sum(u["files_count"] for u in users_summary),
+        "total_pvs": global_pvs_total,
+        "total_series": global_series_total,
+        "total_rows": global_rows_total,
+        "total_motifs": len(global_motifs_counter),
+        "motifs_chart": [{"name": m, "count": c} for m, c in global_motifs_counter.most_common(8)],
+        "users_chart": users_chart,
         "users": users_summary,
     })
 
@@ -278,13 +526,20 @@ def import_excel():
     _MEMORY_DIPLOMAS.extend(enriched_rows)
 
     q_counts = Counter(r.get("qualite_statut", "A_VERIFIER") for r in enriched_rows)
+    motifs_breakdown = dict(Counter(r.get("motif_libelle") or r.get("motif_id") or "Inconnu" for r in enriched_rows))
+    distinct_series = {r.get("ancienne_serie") for r in enriched_rows if r.get("ancienne_serie")}
     owner = (request.headers.get("X-User") or request.form.get("username") or "anonyme").strip().lower()
+    _mark_user_activity(owner, is_online=True)
     imp_record = {
         "import_id": str(uuid.uuid4())[:8].upper(),
         "owner": owner,
         "filename": f.filename or "import.xlsx",
         "sheet": parsed.get("sheet", ""),
         "total_rows": len(enriched_rows),
+        "groups_count": len(groups_map),
+        "series_count": len(distinct_series) or len(enriched_rows),
+        "motifs_count": len(motifs_breakdown),
+        "motifs_breakdown": motifs_breakdown,
         "valides": q_counts.get("VALIDE", 0),
         "a_verifier": q_counts.get("A_VERIFIER", 0),
         "incomplets": q_counts.get("INCOMPLET", 0),
@@ -472,6 +727,25 @@ def download_pv():
 
     if not diplomas:
         return jsonify({"error": "Aucun diplôme fourni."}), 400
+
+    owner = (request.headers.get("X-User") or data.get("username") or "anonyme").strip().lower()
+    _mark_user_activity(owner, is_online=True)
+    pv_log_doc = {
+        "owner": owner,
+        "type_pv": pv_type,
+        "pv_count": 2 if pv_type == "both" else 1,
+        "motif_id": motif_id,
+        "filiere": diplomas[0].get("filiere", ""),
+        "series_count": len(diplomas),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _MEMORY_PV_LOGS.insert(0, pv_log_doc)
+    db = _get_mongo_db()
+    if db is not None:
+        try:
+            db["pv_logs"].insert_one({**pv_log_doc})
+        except Exception:
+            pass
 
     date_pv_obj = _parse_date_pv(date_edition)
 

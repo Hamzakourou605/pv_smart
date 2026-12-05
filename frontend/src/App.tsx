@@ -38,6 +38,13 @@ import {
   Moon,
   Sun,
   Pencil,
+  Users,
+  Activity,
+  UserPlus,
+  KeyRound,
+  Trash2,
+  BarChart3,
+  Printer,
 } from "lucide-react";
 
 axios.defaults.baseURL = process.env.REACT_APP_API_URL || "";
@@ -203,6 +210,17 @@ export default function App() {
   // Données globales
   const [stats, setStats] = useState<StatsData | null>(null);
   const [adminOverview, setAdminOverview] = useState<any>(null);
+  const [adminUsersList, setAdminUsersList] = useState<any[]>([]);
+  const [adminTab, setAdminTab] = useState<"overview" | "accounts" | "online" | "settings">("overview");
+  const [selectedAdminUser, setSelectedAdminUser] = useState<any | null>(null);
+  const [newUserForm, setNewUserForm] = useState({
+    username: "",
+    full_name: "",
+    password: "",
+    role: "operateur",
+  });
+  const [pwdDrafts, setPwdDrafts] = useState<Record<string, string>>({});
+  const [adminMsg, setAdminMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [motifsRef, setMotifsRef] = useState<MotifRef[]>([]);
   const [historyData, setHistoryData] = useState<{ imports: any[]; pvs: any[] }>({
     imports: [],
@@ -234,8 +252,22 @@ export default function App() {
     if (!user) return;
     if (user.username === "admin") {
       try {
-        const res = await axios.get("/api/admin/overview");
-        setAdminOverview(res.data);
+        const [ovRes, uRes] = await Promise.allSettled([
+          axios.get("/api/admin/overview"),
+          axios.get("/api/admin/users"),
+        ]);
+        if (ovRes.status === "fulfilled") {
+          setAdminOverview(ovRes.value.data);
+          if (selectedAdminUser) {
+            const updated = (ovRes.value.data?.users || []).find(
+              (u: any) => u.username === selectedAdminUser.username
+            );
+            if (updated) setSelectedAdminUser(updated);
+          }
+        }
+        if (uRes.status === "fulfilled") {
+          setAdminUsersList(uRes.value.data?.users || []);
+        }
       } catch {
         // silencieux
       }
@@ -262,6 +294,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, showAllHistory]);
 
+  useEffect(() => {
+    if (!user) return;
+    axios.post("/api/auth/ping", { username: user.username }).catch(() => {});
+    const timer = setInterval(() => {
+      axios.post("/api/auth/ping", { username: user.username }).catch(() => {});
+      if (user.username === "admin") {
+        refreshAll();
+      }
+    }, 25000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginErr(null);
@@ -283,10 +328,79 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (user) {
+      axios.post("/api/auth/logout", { username: user.username }).catch(() => {});
+    }
     localStorage.removeItem("smartpv_user");
     setUser(null);
+    setSelectedAdminUser(null);
     setSettingsUnlocked(false);
     setActiveSection("dashboard");
+  };
+
+  const handleAdminCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminMsg(null);
+    try {
+      await axios.post("/api/admin/users", newUserForm);
+      setAdminMsg({ type: "success", text: `Utilisateur "${newUserForm.username}" ajouté avec succès.` });
+      setNewUserForm({ username: "", full_name: "", password: "", role: "operateur" });
+      refreshAll();
+    } catch (err: any) {
+      setAdminMsg({ type: "error", text: err?.response?.data?.error || "Erreur lors de l'ajout." });
+    }
+  };
+
+  const handleAdminChangePassword = async (targetKey: string) => {
+    const pwd = (pwdDrafts[targetKey] || "").trim();
+    if (pwd.length < 4) {
+      setAdminMsg({ type: "error", text: "Le mot de passe doit contenir au moins 4 caractères." });
+      return;
+    }
+    setAdminMsg(null);
+    try {
+      await axios.put(`/api/admin/users/${encodeURIComponent(targetKey)}/password`, { password: pwd });
+      setAdminMsg({ type: "success", text: `Mot de passe mis à jour pour "${targetKey}".` });
+      setPwdDrafts((prev) => ({ ...prev, [targetKey]: "" }));
+    } catch (err: any) {
+      setAdminMsg({ type: "error", text: err?.response?.data?.error || "Erreur lors de la mise à jour." });
+    }
+  };
+
+  const handleAdminDeleteUser = async (targetKey: string) => {
+    setAdminMsg(null);
+    try {
+      await axios.delete(`/api/admin/users/${encodeURIComponent(targetKey)}`);
+      setAdminMsg({ type: "success", text: `Compte "${targetKey}" supprimé.` });
+      if (selectedAdminUser?.username?.toLowerCase() === targetKey.toLowerCase()) {
+        setSelectedAdminUser(null);
+      }
+      refreshAll();
+    } catch (err: any) {
+      setAdminMsg({ type: "error", text: err?.response?.data?.error || "Impossible de supprimer ce compte." });
+    }
+  };
+
+  const exportUserReportCsv = (u: any) => {
+    const lines = [
+      ["Compte", u.full_name, u.username].join(";"),
+      ["Statut", u.online ? "En ligne" : "Hors ligne", "Derniere activite", u.last_seen].join(";"),
+      ["Connexions", u.login_count, "Fichiers Excel", u.files_count].join(";"),
+      ["PVs realises", u.pvs_count, "Annulations", u.pvs_annulation, "Reimpressions", u.pvs_reimpression].join(";"),
+      ["Series traitees", u.series_count, "Motifs distincts", u.motifs_count].join(";"),
+      "",
+      ["Fichier Excel", "Date import", "Lignes", "PVs/Groupes", "Series", "Motifs"].join(";"),
+      ...(u.files || []).map((f: any) =>
+        [f.filename, f.created_at, f.total_rows, f.groups_count ?? 0, f.series_count ?? f.total_rows, f.motifs_count ?? 0].join(";")
+      ),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Rapport_${u.username.replace(/\s+/g, "_")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const recomputeGroups = (updatedRows: DiplomaRow[]) => {
@@ -654,11 +768,24 @@ export default function App() {
     );
   }
 
-  // Vue dédiée uniquement à la session "admin" (suivi des utilisateurs et noms des fichiers utilisés)
+  // Vue dédiée à la session "admin" (visualisations, statistiques, présence en ligne, reporting et paramètres)
   if (user.username === "admin") {
+    const adminBg = darkMode ? "bg-slate-900 text-slate-100" : "bg-[#F8FAFC] text-slate-800";
+    const adminCard = darkMode
+      ? "bg-slate-800 border-slate-700 text-slate-100"
+      : "bg-white border-slate-200 text-slate-800";
+    const adminSubCard = darkMode
+      ? "bg-slate-900/60 border-slate-700"
+      : "bg-slate-50/70 border-slate-200";
+    const adminInput = darkMode
+      ? "bg-slate-900 border-slate-700 text-slate-100 placeholder-slate-400"
+      : "bg-white border-slate-300 text-slate-800";
+    const usersList = adminOverview?.users || [];
+    const activeDetailUser = selectedAdminUser || usersList[0] || null;
+
     return (
-      <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex flex-col">
-        <header className="h-16 bg-[#17365D] text-white px-6 flex items-center justify-between shadow">
+      <div className={`min-h-screen font-sans flex flex-col transition-colors ${adminBg}`}>
+        <header className="h-16 bg-[#17365D] text-white px-6 flex items-center justify-between shadow print:hidden">
           <div className="flex items-center gap-3">
             <img
               src="/logo-uir.png"
@@ -666,11 +793,20 @@ export default function App() {
               className="w-9 h-9 rounded object-contain bg-white p-0.5"
             />
             <div>
-              <div className="font-bold text-base">Smart PV — Administration</div>
-              <div className="text-[11px] text-teal-300">Suivi des comptes et fichiers utilisés</div>
+              <div className="font-bold text-base">Smart PV — Portail Administrateur</div>
+              <div className="text-[11px] text-teal-300">
+                Statistiques, Visualisations, Présence & Paramètres
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className="p-2 rounded-lg hover:bg-white/10 text-slate-200"
+              title={darkMode ? "Mode clair" : "Mode sombre"}
+            >
+              {darkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+            </button>
             <button
               onClick={refreshAll}
               className="p-2 rounded-lg hover:bg-white/10 text-slate-200"
@@ -688,75 +824,596 @@ export default function App() {
           </div>
         </header>
 
-        <main className="max-w-5xl w-full mx-auto p-6 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <div className="text-xs text-slate-500">Personnes ayant utilisé les comptes</div>
-              <div className="text-3xl font-bold text-[#17365D] mt-1">
-                {adminOverview?.total_users_active ?? 0} / {adminOverview?.total_accounts ?? 3}
-              </div>
-            </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <div className="text-xs text-slate-500">Nombre total de connexions</div>
-              <div className="text-3xl font-bold text-[#2878C7] mt-1">
-                {adminOverview?.total_logins ?? 0}
-              </div>
-            </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <div className="text-xs text-slate-500">Fichiers Excel utilisés</div>
-              <div className="text-3xl font-bold text-[#14B8A6] mt-1">
-                {adminOverview?.total_files ?? 0}
-              </div>
-            </div>
-          </div>
+        {/* Barre de navigation Admin */}
+        <div
+          className={`border-b px-6 py-2.5 flex flex-wrap gap-2 print:hidden ${
+            darkMode ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+          }`}
+        >
+          {[
+            { id: "overview", label: "Statistiques & Visualisations", icon: BarChart3 },
+            { id: "accounts", label: "Comptes & Reporting", icon: Users },
+            {
+              id: "online",
+              label: `En ligne (${adminOverview?.total_online ?? 0})`,
+              icon: Activity,
+            },
+            { id: "settings", label: "Paramètres", icon: Settings },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = adminTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setAdminTab(tab.id as any)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition ${
+                  active
+                    ? "bg-[#17365D] text-white shadow-sm"
+                    : darkMode
+                    ? "text-slate-300 hover:bg-slate-700"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h2 className="text-lg font-semibold text-[#17365D]">
-              Détail d'utilisation par compte
-            </h2>
-            <div className="space-y-4">
-              {(adminOverview?.users || []).map((u: any) => (
-                <div
-                  key={u.username}
-                  className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/50"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-semibold text-[#17365D]">{u.full_name}</div>
-                      <div className="text-xs text-slate-500">
-                        Identifiant : <span className="font-mono">{u.username}</span> • Dernière
-                        connexion : {u.last_login}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">
-                        {u.login_count} connexion(s)
-                      </span>
-                      <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 font-medium">
-                        {u.files_count} fichier(s)
-                      </span>
-                    </div>
+        <main className="max-w-6xl w-full mx-auto p-6 space-y-6">
+          {adminMsg && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-medium border flex items-center justify-between ${
+                adminMsg.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-red-50 border-red-200 text-red-700"
+              }`}
+            >
+              <span>{adminMsg.text}</span>
+              <button onClick={() => setAdminMsg(null)} className="underline ml-3">
+                Fermer
+              </button>
+            </div>
+          )}
+
+          {/* TAB 1 : STATISTIQUES & VISUALISATIONS */}
+          {adminTab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">Comptes actifs</div>
+                  <div className="text-2xl font-bold text-[#2878C7] mt-1">
+                    {adminOverview?.total_users_active ?? 0} / {adminOverview?.total_accounts ?? 0}
                   </div>
-                  {u.files && u.files.length > 0 ? (
-                    <div className="text-xs space-y-1">
-                      <div className="font-medium text-slate-600">Fichiers Excel utilisés :</div>
-                      <ul className="list-disc pl-5 space-y-1 text-slate-700">
-                        {u.files.map((f: any, idx: number) => (
-                          <li key={idx}>
-                            <strong>{f.filename}</strong> ({f.total_rows} lignes) — {f.created_at}
-                          </li>
-                        ))}
-                      </ul>
+                </div>
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">En ligne maintenant</div>
+                  <div className="text-2xl font-bold text-emerald-500 mt-1 flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {adminOverview?.total_online ?? 0}
+                  </div>
+                </div>
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">PVs réalisés</div>
+                  <div className="text-2xl font-bold text-[#14B8A6] mt-1">
+                    {adminOverview?.total_pvs ?? 0}
+                  </div>
+                </div>
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">Fichiers Excel</div>
+                  <div className="text-2xl font-bold text-indigo-500 mt-1">
+                    {adminOverview?.total_files ?? 0}
+                  </div>
+                </div>
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">Séries traitées</div>
+                  <div className="text-2xl font-bold text-amber-500 mt-1">
+                    {adminOverview?.total_series ?? 0}
+                  </div>
+                </div>
+                <div className={`rounded-xl border p-4 shadow-sm ${adminCard}`}>
+                  <div className="text-[11px] opacity-70">Motifs distincts</div>
+                  <div className="text-2xl font-bold text-rose-500 mt-1">
+                    {adminOverview?.total_motifs ?? 0}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className={`rounded-xl border p-5 shadow-sm ${adminCard}`}>
+                  <h3 className="font-semibold text-sm mb-4">
+                    Activité par compte (PVs, Fichiers, Séries)
+                  </h3>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={adminOverview?.users_chart || []}>
+                        <XAxis dataKey="name" stroke={darkMode ? "#94a3b8" : "#475569"} fontSize={12} />
+                        <YAxis stroke={darkMode ? "#94a3b8" : "#475569"} fontSize={12} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="pvs" name="PVs faits" fill="#14B8A6" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="files" name="Fichiers" fill="#2878C7" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="series" name="Séries" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className={`rounded-xl border p-5 shadow-sm ${adminCard}`}>
+                  <h3 className="font-semibold text-sm mb-4">
+                    Répartition des motifs les plus fréquents
+                  </h3>
+                  {(adminOverview?.motifs_chart || []).length > 0 ? (
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={(adminOverview?.motifs_chart || []).map((m: any) => ({
+                            ...m,
+                            shortName:
+                              m.name && m.name.length > 22
+                                ? `${m.name.slice(0, 22)}...`
+                                : m.name,
+                          }))}
+                          layout="vertical"
+                          margin={{ left: 10, right: 20 }}
+                        >
+                          <XAxis type="number" stroke={darkMode ? "#94a3b8" : "#475569"} fontSize={11} />
+                          <YAxis
+                            type="category"
+                            dataKey="shortName"
+                            width={140}
+                            stroke={darkMode ? "#94a3b8" : "#475569"}
+                            fontSize={11}
+                          />
+                          <Tooltip />
+                          <Bar dataKey="count" name="Occurrences" fill="#17365D" radius={[0, 4, 4, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-400 italic">
-                      Aucun fichier Excel utilisé pour le moment.
+                    <div className="h-64 flex items-center justify-center text-xs opacity-60">
+                      Aucun motif enregistré pour le moment.
                     </div>
                   )}
                 </div>
-              ))}
+              </div>
+
+              <div className={`rounded-xl border p-5 shadow-sm space-y-3 ${adminCard}`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-sm">
+                    Aperçu rapide des comptes (cliquez sur un compte pour le reporting détaillé)
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {usersList.map((u: any) => (
+                    <button
+                      key={u.username}
+                      onClick={() => {
+                        setSelectedAdminUser(u);
+                        setAdminTab("accounts");
+                      }}
+                      className={`text-left rounded-xl border p-4 transition hover:border-[#2878C7] ${adminSubCard}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm">{u.full_name}</span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                            u.online
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              u.online ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                          />
+                          {u.online ? "En ligne" : "Hors ligne"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] opacity-70 mt-1 font-mono">{u.username}</div>
+                      <div className="grid grid-cols-4 gap-2 mt-3 text-center">
+                        <div className="rounded-lg bg-blue-500/10 p-1.5">
+                          <div className="text-xs font-bold text-[#2878C7]">{u.pvs_count}</div>
+                          <div className="text-[10px] opacity-70">PVs</div>
+                        </div>
+                        <div className="rounded-lg bg-teal-500/10 p-1.5">
+                          <div className="text-xs font-bold text-[#14B8A6]">{u.files_count}</div>
+                          <div className="text-[10px] opacity-70">Fichiers</div>
+                        </div>
+                        <div className="rounded-lg bg-amber-500/10 p-1.5">
+                          <div className="text-xs font-bold text-amber-500">{u.series_count}</div>
+                          <div className="text-[10px] opacity-70">Séries</div>
+                        </div>
+                        <div className="rounded-lg bg-rose-500/10 p-1.5">
+                          <div className="text-xs font-bold text-rose-500">{u.motifs_count}</div>
+                          <div className="text-[10px] opacity-70">Motifs</div>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* TAB 2 : COMPTES & REPORTING DÉTAILLÉ */}
+          {adminTab === "accounts" && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className={`rounded-xl border p-4 shadow-sm space-y-3 print:hidden ${adminCard}`}>
+                <h3 className="font-semibold text-sm">Sélectionner un compte</h3>
+                <div className="space-y-2">
+                  {usersList.map((u: any) => {
+                    const isSel = activeDetailUser?.username === u.username;
+                    return (
+                      <button
+                        key={u.username}
+                        onClick={() => setSelectedAdminUser(u)}
+                        className={`w-full text-left rounded-xl border p-3 transition ${
+                          isSel
+                            ? "border-[#2878C7] bg-[#2878C7]/10"
+                            : `${adminSubCard} hover:border-[#2878C7]/50`
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-sm">{u.full_name}</span>
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full ${
+                              u.online ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                          />
+                        </div>
+                        <div className="text-[11px] opacity-70 mt-0.5">
+                          {u.login_count} connexion(s) • {u.files_count} fichier(s) • {u.pvs_count} PV(s)
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={`lg:col-span-2 rounded-xl border p-6 shadow-sm space-y-5 ${adminCard}`}>
+                {activeDetailUser ? (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 border-slate-200/60">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-lg font-bold">{activeDetailUser.full_name}</h2>
+                          <span
+                            className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium ${
+                              activeDetailUser.online
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {activeDetailUser.online ? "En ligne" : "Hors ligne"}
+                          </span>
+                        </div>
+                        <div className="text-xs opacity-70 mt-1">
+                          Identifiant : <span className="font-mono">{activeDetailUser.username}</span> •
+                          Dernière connexion : {activeDetailUser.last_login} • Dernière activité :{" "}
+                          {activeDetailUser.last_seen}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 print:hidden">
+                        <button
+                          onClick={() => exportUserReportCsv(activeDetailUser)}
+                          className="px-3 py-1.5 rounded-lg bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Rapport CSV
+                        </button>
+                        <button
+                          onClick={() => window.print()}
+                          className="px-3 py-1.5 rounded-lg bg-[#17365D] hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          Imprimer
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Reporting chiffré du compte */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className={`rounded-xl border p-3 ${adminSubCard}`}>
+                        <div className="text-[11px] opacity-70">PVs réalisés</div>
+                        <div className="text-xl font-bold text-[#14B8A6]">
+                          {activeDetailUser.pvs_count}
+                        </div>
+                        <div className="text-[10px] opacity-60">
+                          {activeDetailUser.pvs_annulation} Annul. • {activeDetailUser.pvs_reimpression} Réimp.
+                        </div>
+                      </div>
+                      <div className={`rounded-xl border p-3 ${adminSubCard}`}>
+                        <div className="text-[11px] opacity-70">Fichiers Excel</div>
+                        <div className="text-xl font-bold text-[#2878C7]">
+                          {activeDetailUser.files_count}
+                        </div>
+                        <div className="text-[10px] opacity-60">
+                          {activeDetailUser.rows_count ?? 0} lignes importées
+                        </div>
+                      </div>
+                      <div className={`rounded-xl border p-3 ${adminSubCard}`}>
+                        <div className="text-[11px] opacity-70">Séries traitées</div>
+                        <div className="text-xl font-bold text-amber-500">
+                          {activeDetailUser.series_count}
+                        </div>
+                      </div>
+                      <div className={`rounded-xl border p-3 ${adminSubCard}`}>
+                        <div className="text-[11px] opacity-70">Motifs distincts</div>
+                        <div className="text-xl font-bold text-rose-500">
+                          {activeDetailUser.motifs_count}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Visualisation des motifs du compte */}
+                    {(activeDetailUser.motifs_list || []).length > 0 && (
+                      <div className={`rounded-xl border p-4 ${adminSubCard}`}>
+                        <h4 className="text-xs font-semibold mb-3">
+                          Motifs traités par {activeDetailUser.full_name}
+                        </h4>
+                        <div className="h-44">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={activeDetailUser.motifs_list}>
+                              <XAxis
+                                dataKey="name"
+                                tickFormatter={(v: string) =>
+                                  v.length > 16 ? `${v.slice(0, 16)}...` : v
+                                }
+                                fontSize={10}
+                                stroke={darkMode ? "#94a3b8" : "#475569"}
+                              />
+                              <YAxis fontSize={11} stroke={darkMode ? "#94a3b8" : "#475569"} />
+                              <Tooltip />
+                              <Bar dataKey="count" name="Diplômes" fill="#2878C7" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tableau simple des fichiers Excel utilisés */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold">Fichiers Excel utilisés</h4>
+                      {activeDetailUser.files && activeDetailUser.files.length > 0 ? (
+                        <div className="overflow-x-auto rounded-xl border border-slate-200/60">
+                          <table className="w-full text-xs">
+                            <thead className={darkMode ? "bg-slate-900/70" : "bg-slate-100"}>
+                              <tr>
+                                <th className="text-left p-2.5">Fichier</th>
+                                <th className="text-left p-2.5">Date</th>
+                                <th className="text-right p-2.5">Lignes</th>
+                                <th className="text-right p-2.5">Groupes PV</th>
+                                <th className="text-right p-2.5">Séries</th>
+                                <th className="text-right p-2.5">Motifs</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {activeDetailUser.files.map((f: any, idx: number) => (
+                                <tr
+                                  key={idx}
+                                  className="border-t border-slate-200/40"
+                                >
+                                  <td className="p-2.5 font-medium">{f.filename}</td>
+                                  <td className="p-2.5 opacity-75">{f.created_at}</td>
+                                  <td className="p-2.5 text-right">{f.total_rows}</td>
+                                  <td className="p-2.5 text-right">{f.groups_count ?? 0}</td>
+                                  <td className="p-2.5 text-right">{f.series_count ?? f.total_rows}</td>
+                                  <td className="p-2.5 text-right">{f.motifs_count ?? 0}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="text-xs opacity-60 italic">
+                          Aucun fichier Excel utilisé par ce compte.
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm opacity-60">Aucun compte à afficher.</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3 : QUI EST EN LIGNE */}
+          {adminTab === "online" && (
+            <div className={`rounded-xl border p-6 shadow-sm space-y-4 ${adminCard}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold">Utilisateurs en ligne</h2>
+                  <p className="text-xs opacity-70">
+                    Actualisation automatique toutes les 25 secondes •{" "}
+                    {adminOverview?.total_online ?? 0} connecté(s) actuellement
+                  </p>
+                </div>
+                <button
+                  onClick={refreshAll}
+                  className="px-3 py-1.5 rounded-lg bg-[#2878C7] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Actualiser
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {usersList.map((u: any) => (
+                  <div
+                    key={u.username}
+                    className={`rounded-xl border p-4 flex items-center justify-between ${adminSubCard}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full ${
+                          u.online
+                            ? "bg-emerald-500 ring-4 ring-emerald-500/20 animate-pulse"
+                            : "bg-slate-400"
+                        }`}
+                      />
+                      <div>
+                        <div className="font-semibold text-sm">{u.full_name}</div>
+                        <div className="text-xs opacity-70">
+                          <span className="font-mono">{u.username}</span> • Dernière activité :{" "}
+                          {u.last_seen}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-xs px-3 py-1 rounded-full font-semibold ${
+                        u.online
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {u.online ? "En ligne" : "Hors ligne"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4 : PARAMÈTRES ADMIN */}
+          {adminTab === "settings" && (
+            <div className="space-y-6">
+              {/* Mode sombre / clair */}
+              <div className={`rounded-xl border p-5 shadow-sm flex items-center justify-between ${adminCard}`}>
+                <div>
+                  <h3 className="font-semibold text-sm">Apparence de l'interface</h3>
+                  <p className="text-xs opacity-70">
+                    Basculer entre le mode clair et le mode sombre pour le portail administrateur.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="px-4 py-2 rounded-xl bg-[#17365D] text-white text-xs font-semibold inline-flex items-center gap-2"
+                >
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+                  {darkMode ? "Passer en Mode Clair" : "Passer en Mode Sombre"}
+                </button>
+              </div>
+
+              {/* Ajouter un utilisateur */}
+              <form
+                onSubmit={handleAdminCreateUser}
+                className={`rounded-xl border p-5 shadow-sm space-y-4 ${adminCard}`}
+              >
+                <div className="flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-[#14B8A6]" />
+                  <h3 className="font-semibold text-sm">Ajouter un nouvel utilisateur</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Identifiant (ex: sara benali)"
+                    value={newUserForm.username}
+                    onChange={(e) =>
+                      setNewUserForm((p) => ({ ...p, username: e.target.value }))
+                    }
+                    className={`rounded-lg border px-3 py-2 text-xs ${adminInput}`}
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nom complet"
+                    value={newUserForm.full_name}
+                    onChange={(e) =>
+                      setNewUserForm((p) => ({ ...p, full_name: e.target.value }))
+                    }
+                    className={`rounded-lg border px-3 py-2 text-xs ${adminInput}`}
+                  />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Mot de passe"
+                    value={newUserForm.password}
+                    onChange={(e) =>
+                      setNewUserForm((p) => ({ ...p, password: e.target.value }))
+                    }
+                    className={`rounded-lg border px-3 py-2 text-xs ${adminInput}`}
+                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={newUserForm.role}
+                      onChange={(e) =>
+                        setNewUserForm((p) => ({ ...p, role: e.target.value }))
+                      }
+                      className={`rounded-lg border px-3 py-2 text-xs flex-1 ${adminInput}`}
+                    >
+                      <option value="operateur">Opérateur</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-semibold"
+                    >
+                      Ajouter
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Changer les mots de passe & gérer les comptes */}
+              <div className={`rounded-xl border p-5 shadow-sm space-y-4 ${adminCard}`}>
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#2878C7]" />
+                  <h3 className="font-semibold text-sm">
+                    Gestion des mots de passe et des comptes utilisateurs
+                  </h3>
+                </div>
+                <div className="space-y-3">
+                  {adminUsersList.map((u: any) => (
+                    <div
+                      key={u.key}
+                      className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${adminSubCard}`}
+                    >
+                      <div>
+                        <div className="font-semibold text-sm">
+                          {u.full_name}{" "}
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-[#2878C7] ml-1">
+                            {u.role}
+                          </span>
+                        </div>
+                        <div className="text-xs opacity-70 font-mono">{u.username}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="password"
+                          placeholder="Nouveau mot de passe"
+                          value={pwdDrafts[u.key] || ""}
+                          onChange={(e) =>
+                            setPwdDrafts((prev) => ({ ...prev, [u.key]: e.target.value }))
+                          }
+                          className={`rounded-lg border px-3 py-1.5 text-xs w-44 ${adminInput}`}
+                        />
+                        <button
+                          onClick={() => handleAdminChangePassword(u.key)}
+                          className="px-3 py-1.5 rounded-lg bg-[#2878C7] hover:bg-blue-700 text-white text-xs font-semibold"
+                        >
+                          Changer
+                        </button>
+                        {u.key !== "admin" && (
+                          <button
+                            onClick={() => handleAdminDeleteUser(u.key)}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600"
+                            title="Supprimer ce compte"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
