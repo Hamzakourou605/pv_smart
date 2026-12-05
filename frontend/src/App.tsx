@@ -81,6 +81,7 @@ interface GroupItem {
   code_filiere?: string;
   annee: string;
   date_edition?: string;
+  series_resume?: string;
   motif_id: string;
   motif_libelle: string;
   ml_methode: string;
@@ -88,7 +89,6 @@ interface GroupItem {
   coherent_word?: boolean;
   word_statut?: string;
   count: number;
-  series_resume?: string;
   diplomas: DiplomaRow[];
 }
 
@@ -981,7 +981,7 @@ export default function App() {
                         <div className="mt-2 text-xs text-slate-600 space-y-1">
                           <div>
                             <strong>Date d'édition (Excel) :</strong>{" "}
-                            {g.date_edition || dateEditionFallback}
+                            {g.date_edition || `Non détectée (${dateEditionFallback})`}
                           </div>
                           <div>
                             <strong>Séries ({g.count}) :</strong>{" "}

@@ -142,7 +142,7 @@ def import_excel():
     _MEMORY_PVS.clear()
 
     enriched_rows = []
-    groups_map: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    groups_map: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
 
     for row in rows:
         raw_motif = str(row.get("motif_original") or row.get("motif_brut") or row.get("motif") or "").strip()
@@ -177,7 +177,9 @@ def import_excel():
 
         enriched_rows.append(row)
         filiere_key = norm(row.get("code_filiere") or row.get("filiere") or "non renseignee")
-        groups_map[(filiere_key, str(row["motif_id"]))].append(row)
+        raw_ed = row.get("date_edition") or ""
+        date_ed_key = _parse_date_pv(raw_ed).strftime("%d/%m/%Y") if raw_ed else ""
+        groups_map[(filiere_key, str(row["motif_id"]), date_ed_key)].append(row)
 
     _MEMORY_DIPLOMAS.extend(enriched_rows)
 
@@ -217,22 +219,19 @@ def import_excel():
             app.logger.warning("Erreur écriture MongoDB Atlas (import) : %s", exc)
 
     groups = []
-    for (filiere_key, motif_id), items in groups_map.items():
+    for (filiere_key, motif_id, date_ed_fr), items in groups_map.items():
         first_filiere = next((i.get("filiere") for i in items if i.get("filiere")), "") or "Non renseignée"
         first_code = next((i.get("code_filiere") for i in items if i.get("code_filiere")), "")
         first_annee = next((i.get("annee") for i in items if i.get("annee")), "") or "2025"
-        # Détecter la date d'édition depuis le fichier Excel (format JJ/MM/AAAA)
-        raw_ed = next((i.get("date_edition") for i in items if i.get("date_edition")), "")
-        date_ed_fr = ""
-        if raw_ed:
-            date_ed_fr = _parse_date_pv(raw_ed).strftime("%d/%m/%Y")
         motif_lib = items[0].get("motif_libelle", motif_id)
+        series_resume = listing([i.get("ancienne_serie") for i in items if i.get("ancienne_serie")], True)
         groups.append({
-            "group_key": f"{filiere_key}|{motif_id}",
+            "group_key": f"{filiere_key}|{motif_id}|{date_ed_fr}",
             "filiere": first_filiere,
             "code_filiere": first_code,
             "annee": first_annee,
             "date_edition": date_ed_fr,
+            "series_resume": series_resume,
             "motif_id": motif_id,
             "motif_libelle": motif_lib,
             "ml_methode": items[0].get("ml_methode", "exact"),
@@ -240,7 +239,6 @@ def import_excel():
             "coherent_word": all(bool(i.get("coherent_word")) for i in items),
             "word_statut": items[0].get("word_statut", "Cohérent (modèle Word officiel)"),
             "count": len(items),
-            "series_resume": listing([str(i.get("ancienne_serie") or "") for i in items if i.get("ancienne_serie")], True),
             "diplomas": items,
         })
 

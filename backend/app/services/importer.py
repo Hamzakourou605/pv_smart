@@ -63,10 +63,17 @@ def _date(v):
         return v.date().isoformat(), None
     if isinstance(v, dt.date):
         return v.isoformat(), None
-    s = str(v).strip()
-    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+    if isinstance(v, (int, float)) and v > 20000:
         try:
-            return dt.datetime.strptime(s, fmt).date().isoformat(), None
+            base = dt.date(1899, 12, 30)
+            return (base + dt.timedelta(days=int(v))).isoformat(), None
+        except Exception:
+            pass
+    s = str(v).strip()
+    token = s.split()[0] if " " in s else s
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y"):
+        try:
+            return dt.datetime.strptime(token, fmt).date().isoformat(), None
         except ValueError:
             pass
     return "", f"Date illisible : « {s} »"
