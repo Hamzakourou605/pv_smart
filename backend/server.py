@@ -40,6 +40,13 @@ _MEMORY_IMPORTS: list[dict] = []
 _MONGO_CHECKED = False
 _MONGO_OK = False
 
+USERS_DB = {
+    "intissar essakiati": {"username": "intissar essakiati", "full_name": "Intissar Essakiati", "password": "ESSA@2026essa!", "role": "operateur"},
+    "hamza kourou": {"username": "hamza kourou", "full_name": "Hamza Kourou", "password": "HAM@2026ham!", "role": "admin"},
+    "adil kamel": {"username": "Adil KAMEL", "full_name": "Adil KAMEL", "password": "AD@2026!", "role": "operateur"},
+    "admin": {"username": "admin", "full_name": "Administrateur", "password": "HAM@2026ham!", "role": "admin"},
+}
+
 
 def _get_mongo_db():
     """Retourne la base MongoDB Atlas si configurée et accessible, sinon None (mode mémoire)."""
@@ -89,6 +96,21 @@ def _get_motif_and_structure(motif_id: str, pv_type: str):
     structures = load_structures()
     structure = structures.get(pv_type) or structures.get(f"pv_{pv_type}") or {}
     return motif, structure
+
+
+@app.post("/api/auth/login")
+def auth_login():
+    data = request.get_json(silent=True) or {}
+    raw_user = str(data.get("username", "")).strip().lower()
+    password = str(data.get("password", ""))
+    user = USERS_DB.get(raw_user)
+    if not user or user["password"] != password:
+        return jsonify({"error": "Identifiant ou mot de passe incorrect."}), 401
+    return jsonify({
+        "username": user["username"],
+        "full_name": user["full_name"],
+        "role": user["role"],
+    })
 
 
 @app.get("/api/health")
@@ -184,8 +206,10 @@ def import_excel():
     _MEMORY_DIPLOMAS.extend(enriched_rows)
 
     q_counts = Counter(r.get("qualite_statut", "A_VERIFIER") for r in enriched_rows)
+    owner = (request.headers.get("X-User") or request.form.get("username") or "anonyme").strip().lower()
     imp_record = {
         "import_id": str(uuid.uuid4())[:8].upper(),
+        "owner": owner,
         "filename": f.filename or "import.xlsx",
         "sheet": parsed.get("sheet", ""),
         "total_rows": len(enriched_rows),
@@ -336,8 +360,10 @@ def generate_pv():
             return jsonify({"error": " | ".join(built_res["erreurs"])}), 400
         contenu = built_res.get("contenu", {})
         pv_id = str(uuid.uuid4())
+        owner = (request.headers.get("X-User") or data.get("username") or "anonyme").strip().lower()
         doc = {
             "pv_id": pv_id,
+            "owner": owner,
             "reference": f"PV-{pv_id[:8].upper()}",
             "type_pv": t,
             "motif_id": motif_id,
@@ -457,17 +483,22 @@ def get_stats():
 
 @app.get("/api/history")
 def get_history():
+    req_user = (request.headers.get("X-User") or request.args.get("user") or "").strip().lower()
+    show_all = request.args.get("all") == "1"
     db = _get_mongo_db()
     if db is not None:
         try:
-            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(50))
-            pvs = list(db["pv_generes"].find({}, {"_id": 0}).sort("created_at", -1).limit(50))
+            q = {} if (show_all or not req_user) else {"owner": req_user}
+            imports = list(db["imports"].find(q, {"_id": 0}).sort("created_at", -1).limit(50))
+            pvs = list(db["pv_generes"].find(q, {"_id": 0}).sort("created_at", -1).limit(50))
             return jsonify({"imports": imports, "pvs": pvs})
         except Exception:
             pass
+    if show_all or not req_user:
+        return jsonify({"imports": _MEMORY_IMPORTS[:50], "pvs": _MEMORY_PVS[:50]})
     return jsonify({
-        "imports": _MEMORY_IMPORTS[:50],
-        "pvs": _MEMORY_PVS[:50],
+        "imports": [i for i in _MEMORY_IMPORTS if (i.get("owner") or "").lower() == req_user][:50],
+        "pvs": [p for p in _MEMORY_PVS if (p.get("owner") or "").lower() == req_user][:50],
     })
 
 

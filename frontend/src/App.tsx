@@ -21,7 +21,6 @@ import {
   FileCheck2,
   FolderDown,
   History,
-  BookOpen,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -31,10 +30,13 @@ import {
   Download,
   CheckCircle2,
   AlertTriangle,
-  Database,
   RefreshCw,
   Search,
   FileText,
+  LogOut,
+  Lock,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 axios.defaults.baseURL = process.env.REACT_APP_API_URL || "";
@@ -48,8 +50,20 @@ type SectionId =
   | "validation"
   | "documents"
   | "history"
-  | "motifs"
   | "settings";
+
+interface AuthUser {
+  username: string;
+  full_name: string;
+  role: "admin" | "operateur";
+}
+
+interface AppNotification {
+  id: string;
+  type: "success" | "error";
+  text: string;
+  time: string;
+}
 
 interface DiplomaRow {
   source_row?: number;
@@ -127,17 +141,39 @@ const NAV_ITEMS: { id: SectionId; label: string; icon: React.ComponentType<any> 
   { id: "validation", label: "Validation des PV", icon: FileCheck2 },
   { id: "documents", label: "Documents générés", icon: FolderDown },
   { id: "history", label: "Historique", icon: History },
-  { id: "motifs", label: "Référentiel des motifs", icon: BookOpen },
   { id: "settings", label: "Paramètres", icon: Settings },
 ];
 
 export default function App() {
+  // Authentification
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      const saved = localStorage.getItem("smartpv_user");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loginUser, setLoginUser] = useState("");
+  const [loginPass, setLoginPass] = useState("");
+  const [loginErr, setLoginErr] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Navigation & UI
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
   const [collapsed, setCollapsed] = useState(false);
-  const [dbStatus, setDbStatus] = useState<{ ok: boolean; msg: string }>({
-    ok: true,
-    msg: "Vérification...",
-  });
+  const [darkMode, setDarkMode] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+
+  // Code d'accès Paramètres (protège Paramètres + Référentiel des motifs)
+  const [settingsUnlocked, setSettingsUnlocked] = useState(false);
+  const [settingsCodeInput, setSettingsCodeInput] = useState("");
+  const [settingsCodeErr, setSettingsCodeErr] = useState<string | null>(null);
+  const [settingsTab, setSettingsTab] = useState<"general" | "motifs">("general");
+
+  // Notifications
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
 
   // Traitement courant
   const [file, setFile] = useState<File | null>(null);
@@ -150,14 +186,16 @@ export default function App() {
   const [previewPvs, setPreviewPvs] = useState<Record<string, any> | null>(null);
   const [loadingPv, setLoadingPv] = useState(false);
 
-  // Paramètres & filtres
+  // Paramètres & recherches
   const [ville, setVille] = useState("Salé");
   const [dateEditionFallback, setDateEditionFallback] = useState(
     new Date().toLocaleDateString("fr-FR")
   );
   const [aiThreshold, setAiThreshold] = useState(70);
   const [searchRow, setSearchRow] = useState("");
+  const [searchGroup, setSearchGroup] = useState("");
   const [searchMotif, setSearchMotif] = useState("");
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   // Données globales
   const [stats, setStats] = useState<StatsData | null>(null);
@@ -169,40 +207,82 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const pushNotification = (type: "success" | "error", text: string) => {
+    const item: AppNotification = {
+      id: `${Date.now()}-${Math.random()}`,
+      type,
+      text,
+      time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+    };
+    setNotifications((prev) => [item, ...prev].slice(0, 20));
+  };
+
+  useEffect(() => {
+    if (user) {
+      axios.defaults.headers.common["X-User"] = user.username;
+      setDisplayName(user.full_name);
+    } else {
+      delete axios.defaults.headers.common["X-User"];
+    }
+  }, [user]);
+
   const refreshAll = async () => {
+    if (!user) return;
     try {
-      const [dbRes, statsRes, motifsRes, histRes] = await Promise.allSettled([
-        axios.get("/api/health/db"),
+      const [statsRes, motifsRes, histRes] = await Promise.allSettled([
         axios.get("/api/stats"),
         axios.get("/api/motifs"),
-        axios.get("/api/history"),
+        axios.get(`/api/history${user.role === "admin" && showAllHistory ? "?all=1" : ""}`),
       ]);
-      if (dbRes.status === "fulfilled") {
-        setDbStatus({
-          ok: Boolean(dbRes.value.data?.ok),
-          msg: dbRes.value.data?.message || "Connecté",
-        });
-      } else {
-        setDbStatus({ ok: false, msg: "Serveur hors ligne" });
-      }
       if (statsRes.status === "fulfilled") setStats(statsRes.value.data);
       if (motifsRes.status === "fulfilled") setMotifsRef(motifsRes.value.data?.motifs || []);
-      if (histRes.status === "fulfilled") setHistoryData(histRes.value.data || { imports: [], pvs: [] });
+      if (histRes.status === "fulfilled") {
+        setHistoryData(histRes.value.data || { imports: [], pvs: [] });
+      }
     } catch {
-      setDbStatus({ ok: false, msg: "Erreur réseau" });
+      // silencieux
     }
   };
 
   useEffect(() => {
-    refreshAll();
-  }, []);
+    if (user) refreshAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, showAllHistory]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginErr(null);
+    setLoginLoading(true);
+    try {
+      const res = await axios.post("/api/auth/login", {
+        username: loginUser.trim(),
+        password: loginPass,
+      });
+      const auth: AuthUser = res.data;
+      localStorage.setItem("smartpv_user", JSON.stringify(auth));
+      setUser(auth);
+      setLoginPass("");
+    } catch (err: any) {
+      setLoginErr(err?.response?.data?.error || "Identifiant ou mot de passe incorrect.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("smartpv_user");
+    setUser(null);
+    setSettingsUnlocked(false);
+    setActiveSection("dashboard");
+  };
 
   const recomputeGroups = (updatedRows: DiplomaRow[]) => {
     const map = new Map<string, DiplomaRow[]>();
     for (const r of updatedRows) {
       const fKey = (r.code_filiere || r.filiere || "Non renseignée").trim().toUpperCase();
       const mId = r.motif_id || "MOTIF_001";
-      const key = `${fKey}|${mId}`;
+      const dKey = r.date_edition || "";
+      const key = `${fKey}|${mId}|${dKey}`;
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(r);
     }
@@ -245,6 +325,7 @@ export default function App() {
     try {
       const form = new FormData();
       form.append("file", f);
+      if (user) form.append("username", user.username);
       const res = await axios.post("/api/import", form, {
         headers: { "Content-Type": "multipart/form-data" },
       });
@@ -252,13 +333,14 @@ export default function App() {
       setRows(res.data.rows || []);
       setGroups(res.data.groups || []);
       setSelectedGroup(res.data.groups?.[0] || null);
-      setPreviewPvs(null);
       setNotice(
         `Ancien Excel remplacé. ${res.data.total} diplômes analysés et regroupés en ${(res.data.groups || []).length} groupe(s).`
       );
       refreshAll();
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Erreur lors de l'importation Excel.");
+      const msg = err?.response?.data?.error || "Erreur lors de l'importation Excel.";
+      setError(msg);
+      pushNotification("error", msg);
     } finally {
       setLoadingImport(false);
     }
@@ -275,6 +357,7 @@ export default function App() {
             motif_libelle: motifObj.libelle_original,
             ml_methode: "manuel",
             ml_confiance: 1.0,
+            coherent_word: true,
           }
         : r
     );
@@ -294,12 +377,15 @@ export default function App() {
         type_pv: "both",
         date_edition: group.date_edition || dateEditionFallback,
         ville,
+        username: user?.username,
       });
       setPreviewPvs(res.data.pvs);
       setActiveSection("validation");
       refreshAll();
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Erreur lors de la génération des PV.");
+      const msg = err?.response?.data?.error || "Erreur lors de la génération des PV.";
+      setError(msg);
+      pushNotification("error", msg);
     } finally {
       setLoadingPv(false);
     }
@@ -330,8 +416,33 @@ export default function App() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+
+      const labelType =
+        typePv === "annulation"
+          ? "Le PV d'annulation"
+          : typePv === "reimpression"
+          ? "Le PV de réimpression"
+          : "Les PV d'annulation et de réimpression";
+      const seriesText = group.series_resume || group.diplomas.map((d) => d.ancienne_serie).join(", ");
+      const seriesLabel = group.count > 1 ? `avec les numéros de série ${seriesText}` : `avec le numéro de série ${seriesText}`;
+      const successMsg = `${labelType} ${seriesLabel} ${group.count > 1 ? "ont été téléchargés" : "a été téléchargé"} avec succès.`;
+      pushNotification("success", successMsg);
+      setNotice(successMsg);
     } catch {
-      setError("Erreur lors du téléchargement du document Word.");
+      const errMsg = `Erreur lors du téléchargement du PV (${group.filiere} - ${group.motif_id}).`;
+      setError(errMsg);
+      pushNotification("error", errMsg);
+    }
+  };
+
+  const handleUnlockSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (settingsCodeInput === "HAM@2026ham!") {
+      setSettingsUnlocked(true);
+      setSettingsCodeErr(null);
+      setSettingsCodeInput("");
+    } else {
+      setSettingsCodeErr("Code d'accès invalide.");
     }
   };
 
@@ -348,6 +459,25 @@ export default function App() {
         (r.motif_libelle || "").toLowerCase().includes(q)
     );
   }, [rows, searchRow]);
+
+  const filteredGroups = useMemo(() => {
+    const q = searchGroup.trim().toLowerCase();
+    if (!q) return groups;
+    return groups.filter(
+      (g) =>
+        (g.filiere || "").toLowerCase().includes(q) ||
+        (g.code_filiere || "").toLowerCase().includes(q) ||
+        (g.motif_libelle || "").toLowerCase().includes(q) ||
+        (g.motif_id || "").toLowerCase().includes(q) ||
+        (g.date_edition || "").toLowerCase().includes(q) ||
+        (g.series_resume || "").toLowerCase().includes(q) ||
+        g.diplomas.some(
+          (d) =>
+            (d.ancienne_serie || "").toLowerCase().includes(q) ||
+            (d.ancien_diplome || "").toLowerCase().includes(q)
+        )
+    );
+  }, [groups, searchGroup]);
 
   const filteredMotifs = useMemo(() => {
     const q = searchMotif.trim().toLowerCase();
@@ -381,26 +511,94 @@ export default function App() {
     if (pct >= aiThreshold) {
       return (
         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-          ML Haute ({pct}%)
+          Haute ({pct}%)
         </span>
       );
     }
     if (pct >= 45) {
       return (
         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-          ML Moyenne ({pct}%)
+          Moyenne ({pct}%)
         </span>
       );
     }
     return (
       <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-200">
-        ML Faible ({pct}%)
+        Faible ({pct}%)
       </span>
     );
   };
 
+  const cardBg = darkMode
+    ? "bg-slate-800 border-slate-700 text-slate-100"
+    : "bg-white border-slate-200 text-slate-800";
+
+  // Écran de connexion si non connecté
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-8 space-y-6">
+          <div className="flex items-center gap-3">
+            <img src="/logo-uir.png" alt="Logo UIR" className="w-12 h-12 object-contain" />
+            <div>
+              <h1 className="text-xl font-bold text-[#17365D]">Smart PV</h1>
+              <p className="text-xs text-slate-500">Gestion intelligente des diplômes</p>
+            </div>
+          </div>
+
+          {loginErr && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{loginErr}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Nom d'utilisateur
+              </label>
+              <input
+                type="text"
+                value={loginUser}
+                onChange={(e) => setLoginUser(e.target.value)}
+                placeholder="ex. hamza kourou, intissar essakiati, Adil KAMEL, admin"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Mot de passe
+              </label>
+              <input
+                type="password"
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                placeholder="••••••••"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-2.5 rounded-lg bg-[#17365D] hover:bg-[#2878C7] text-white text-sm font-medium transition"
+            >
+              {loginLoading ? "Connexion..." : "Se connecter"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-slate-800 font-sans">
+    <div
+      className={`min-h-screen flex font-sans ${
+        darkMode ? "bg-slate-900 text-slate-100" : "bg-[#F8FAFC] text-slate-800"
+      }`}
+    >
       {/* Sidebar fixe à gauche */}
       <aside
         className={`${
@@ -462,24 +660,22 @@ export default function App() {
       {/* Zone principale */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header supérieur */}
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
+        <header
+          className={`h-16 border-b px-6 flex items-center justify-between shrink-0 ${
+            darkMode ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+          }`}
+        >
           <div className="flex items-center gap-2 text-sm text-slate-500">
-            <span className="font-semibold text-[#17365D]">Smart PV</span>
+            <span className={`font-semibold ${darkMode ? "text-white" : "text-[#17365D]"}`}>
+              Smart PV
+            </span>
             <span>/</span>
-            <span className="text-slate-800 font-medium">{activeNavLabel}</span>
+            <span className={`font-medium ${darkMode ? "text-slate-200" : "text-slate-800"}`}>
+              {activeNavLabel}
+            </span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
-                dbStatus.ok
-                  ? "bg-teal-50 text-teal-700 border-teal-200"
-                  : "bg-red-50 text-red-700 border-red-200"
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              {dbStatus.msg}
-            </span>
+          <div className="flex items-center gap-3">
             <button
               onClick={refreshAll}
               className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
@@ -487,19 +683,81 @@ export default function App() {
             >
               <RefreshCw className="w-4 h-4" />
             </button>
-            <div className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100">
-              <Bell className="w-4 h-4" />
-              {stats && stats.motifs_a_verifier > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#14B8A6]" />
+
+            {/* Cloche de notifications */}
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifPanel(!showNotifPanel)}
+                className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                title="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {notifications.length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#14B8A6] text-white text-[10px] flex items-center justify-center font-bold">
+                    {notifications.length}
+                  </span>
+                )}
+              </button>
+              {showNotifPanel && (
+                <div
+                  className={`absolute right-0 mt-2 w-80 rounded-xl border shadow-lg z-50 p-3 space-y-2 ${cardBg}`}
+                >
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <span className="text-xs font-semibold">Notifications</span>
+                    {notifications.length > 0 && (
+                      <button
+                        onClick={() => setNotifications([])}
+                        className="text-[11px] text-[#2878C7] hover:underline"
+                      >
+                        Tout effacer
+                      </button>
+                    )}
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">Aucune notification.</p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto space-y-2">
+                      {notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`p-2 rounded-lg text-xs flex items-start gap-2 ${
+                            n.type === "error"
+                              ? "bg-red-50 text-red-700 border border-red-200"
+                              : "bg-teal-50 text-teal-800 border border-teal-200"
+                          }`}
+                        >
+                          {n.type === "error" ? (
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          )}
+                          <div className="flex-1">
+                            <div>{n.text}</div>
+                            <div className="text-[10px] opacity-70 mt-0.5">{n.time}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
+
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
               <div className="w-8 h-8 rounded-full bg-[#17365D] text-white flex items-center justify-center text-xs font-semibold">
                 <User className="w-4 h-4" />
               </div>
-              <span className="text-sm font-medium text-slate-700 hidden sm:inline">
-                Scolarité
-              </span>
+              <div className="hidden sm:block text-left leading-tight">
+                <div className="text-xs font-semibold">{displayName || user.full_name}</div>
+                <div className="text-[10px] text-slate-400 uppercase">{user.role}</div>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                title="Déconnexion"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </header>
@@ -524,7 +782,7 @@ export default function App() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-[#17365D]">Tableau de bord</h1>
+                  <h1 className="text-2xl font-bold">Tableau de bord</h1>
                   <p className="text-sm text-slate-500">
                     Vue d'ensemble des traitements, classifications et PV générés.
                   </p>
@@ -556,22 +814,17 @@ export default function App() {
                   { label: "Classification auto", val: `${stats?.taux_auto ?? 0}%` },
                   { label: "Traitements réalisés", val: stats?.traitements_count ?? 0 },
                 ].map((c) => (
-                  <div
-                    key={c.label}
-                    className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"
-                  >
-                    <div className="text-xs text-slate-500">{c.label}</div>
-                    <div className="text-2xl font-bold text-[#17365D] mt-1">{c.val}</div>
+                  <div key={c.label} className={`rounded-xl border p-4 shadow-sm ${cardBg}`}>
+                    <div className="text-xs text-slate-400">{c.label}</div>
+                    <div className="text-2xl font-bold mt-1">{c.val}</div>
                   </div>
                 ))}
               </div>
 
               {/* 4 graphiques Recharts */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                  <h3 className="text-sm font-semibold text-[#17365D] mb-3">
-                    PV générés par filière
-                  </h3>
+                <div className={`rounded-xl border p-5 shadow-sm ${cardBg}`}>
+                  <h3 className="text-sm font-semibold mb-3">PV générés par filière</h3>
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={stats?.pv_par_filiere || []}>
@@ -584,8 +837,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                  <h3 className="text-sm font-semibold text-[#17365D] mb-3">
+                <div className={`rounded-xl border p-5 shadow-sm ${cardBg}`}>
+                  <h3 className="text-sm font-semibold mb-3">
                     Répartition Annulation / Réimpression
                   </h3>
                   <div className="h-56">
@@ -611,8 +864,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                  <h3 className="text-sm font-semibold text-[#17365D] mb-3">
+                <div className={`rounded-xl border p-5 shadow-sm ${cardBg}`}>
+                  <h3 className="text-sm font-semibold mb-3">
                     Top 10 des motifs les plus fréquents
                   </h3>
                   <div className="h-56">
@@ -627,10 +880,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                  <h3 className="text-sm font-semibold text-[#17365D] mb-3">
-                    Qualité des données
-                  </h3>
+                <div className={`rounded-xl border p-5 shadow-sm ${cardBg}`}>
+                  <h3 className="text-sm font-semibold mb-3">Qualité des données</h3>
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
@@ -654,79 +905,12 @@ export default function App() {
                   </div>
                 </div>
               </div>
-
-              {/* Derniers traitements */}
-              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                <h3 className="text-sm font-semibold text-[#17365D] mb-3">
-                  Derniers traitements
-                </h3>
-                {(stats?.recent_imports || []).length === 0 ? (
-                  <p className="text-sm text-slate-400">
-                    Aucun fichier Excel importé pour le moment. Cliquez sur « Nouveau traitement ».
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
-                          <th className="py-2 px-3">ID</th>
-                          <th className="py-2 px-3">Fichier Excel</th>
-                          <th className="py-2 px-3">Date</th>
-                          <th className="py-2 px-3">Diplômes</th>
-                          <th className="py-2 px-3">Statut</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(stats?.recent_imports || []).map((imp: any) => (
-                          <tr key={imp.import_id} className="border-b border-slate-100">
-                            <td className="py-2 px-3 font-mono text-xs">{imp.import_id}</td>
-                            <td className="py-2 px-3 font-medium">{imp.filename}</td>
-                            <td className="py-2 px-3">{imp.created_at}</td>
-                            <td className="py-2 px-3">{imp.total_rows}</td>
-                            <td className="py-2 px-3">
-                              <span className="px-2 py-0.5 rounded-full text-xs bg-teal-50 text-teal-700">
-                                {imp.statut}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
           {/* 2 & 3. NOUVEAU TRAITEMENT / IMPORTATION EXCEL */}
           {(activeSection === "workflow" || activeSection === "import") && (
             <div className="space-y-6">
-              {/* Stepper */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
-                {[
-                  { n: 1, t: "Import Excel", s: "import" as SectionId },
-                  { n: 2, t: "Classification ML", s: "classification" as SectionId },
-                  { n: 3, t: "Regroupement", s: "grouping" as SectionId },
-                  { n: 4, t: "Validation & PV", s: "validation" as SectionId },
-                  { n: 5, t: "Téléchargement Word", s: "documents" as SectionId },
-                ].map((st) => (
-                  <button
-                    key={st.n}
-                    onClick={() => setActiveSection(st.s)}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${
-                      activeSection === st.s || (activeSection === "workflow" && st.n === 1)
-                        ? "bg-[#17365D] text-white"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center">
-                      {st.n}
-                    </span>
-                    {st.t}
-                  </button>
-                ))}
-              </div>
-
               {/* Zone Drag & Drop */}
               <div
                 onDragOver={(e) => {
@@ -743,17 +927,17 @@ export default function App() {
                     handleUploadExcel(dropped);
                   }
                 }}
-                className={`bg-white rounded-xl border-2 border-dashed p-8 text-center transition ${
+                className={`rounded-xl border-2 border-dashed p-8 text-center transition ${
                   dragOver ? "border-[#14B8A6] bg-teal-50/40" : "border-slate-300"
-                }`}
+                } ${cardBg}`}
               >
                 <Upload className="w-10 h-10 text-[#2878C7] mx-auto mb-3" />
-                <h2 className="text-lg font-semibold text-[#17365D]">
+                <h2 className="text-lg font-semibold">
                   Importer votre fichier Excel (.xlsx / .xlsm)
                 </h2>
-                <p className="text-sm text-slate-500 mt-1 mb-4">
+                <p className="text-sm text-slate-400 mt-1 mb-4">
                   Glissez-déposez le fichier ici ou cliquez pour parcourir. Détection automatique des
-                  colonnes, des dates d'édition et des 39 motifs.
+                  colonnes, des dates d'édition et des motifs.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <label className="cursor-pointer px-4 py-2 rounded-lg bg-[#2878C7] hover:bg-[#17365D] text-white text-sm font-medium">
@@ -774,26 +958,26 @@ export default function App() {
                     className="px-4 py-2 rounded-lg bg-[#14B8A6] hover:bg-teal-600 disabled:opacity-50 text-white text-sm font-medium inline-flex items-center gap-2"
                   >
                     <Sparkles className="w-4 h-4" />
-                    {loadingImport ? "Analyse & Classification ML..." : "Analyser & Classifier"}
+                    {loadingImport ? "Analyse en cours..." : "Analyser & Classifier"}
                   </button>
                 </div>
                 {file && (
-                  <p className="text-xs text-slate-600 mt-3">
+                  <p className="text-xs text-slate-500 mt-3">
                     Fichier sélectionné : <strong>{file.name}</strong> (
                     {Math.round(file.size / 1024)} Ko)
                   </p>
                 )}
               </div>
 
-              {/* Résumé & Aperçu Excel */}
+              {/* Aperçu Excel */}
               {rows.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div className={`rounded-xl border p-5 shadow-sm space-y-4 ${cardBg}`}>
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <h3 className="font-semibold text-[#17365D]">
+                      <h3 className="font-semibold">
                         Aperçu des données ({rows.length} lignes) — Feuille : {importMeta?.sheet}
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-400">
                         Colonnes détectées : {(importMeta?.columns_detected || []).join(", ")}
                       </p>
                     </div>
@@ -805,7 +989,7 @@ export default function App() {
                           value={searchRow}
                           onChange={(e) => setSearchRow(e.target.value)}
                           placeholder="Rechercher série, filière, motif..."
-                          className="pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-sm"
+                          className="pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-sm text-slate-800"
                         />
                       </div>
                       <button
@@ -819,8 +1003,8 @@ export default function App() {
 
                   <div className="overflow-x-auto max-h-96">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 sticky top-0">
-                        <tr className="border-b border-slate-200 text-slate-600">
+                      <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                        <tr className="border-b border-slate-200">
                           <th className="py-2 px-3">Ancienne Série</th>
                           <th className="py-2 px-3">Ancien Diplôme</th>
                           <th className="py-2 px-3">Nouvelle Série</th>
@@ -833,7 +1017,7 @@ export default function App() {
                       </thead>
                       <tbody>
                         {filteredRows.slice(0, 100).map((r, i) => (
-                          <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
+                          <tr key={i} className="border-b border-slate-100">
                             <td className="py-2 px-3 font-mono">{r.ancienne_serie}</td>
                             <td className="py-2 px-3 font-mono">{r.ancien_diplome}</td>
                             <td className="py-2 px-3 font-mono">{r.nouvelle_serie || "—"}</td>
@@ -876,13 +1060,11 @@ export default function App() {
 
           {/* 4. CLASSIFICATION DES MOTIFS */}
           {activeSection === "classification" && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className={`rounded-xl border p-5 shadow-sm space-y-4 ${cardBg}`}>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-[#17365D]">
-                    Classification intelligente des motifs (Exact + TF-IDF / LogReg / Cosinus)
-                  </h2>
-                  <p className="text-sm text-slate-500">
+                  <h2 className="text-lg font-semibold">Classification des motifs</h2>
+                  <p className="text-sm text-slate-400">
                     Vérifiez ou corrigez manuellement le motif officiel attribué à chaque diplôme.
                   </p>
                 </div>
@@ -899,12 +1081,12 @@ export default function App() {
               ) : (
                 <div className="overflow-x-auto max-h-[520px]">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 sticky top-0">
-                      <tr className="border-b border-slate-200 text-slate-600">
+                    <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                      <tr className="border-b border-slate-200">
                         <th className="py-2 px-3">Série</th>
                         <th className="py-2 px-3">Filière</th>
                         <th className="py-2 px-3">Motif original (Excel)</th>
-                        <th className="py-2 px-3">Motif reconnu (39 réf.)</th>
+                        <th className="py-2 px-3">Motif reconnu</th>
                         <th className="py-2 px-3">Détection</th>
                       </tr>
                     </thead>
@@ -913,12 +1095,12 @@ export default function App() {
                         <tr key={i} className="border-b border-slate-100">
                           <td className="py-2 px-3 font-mono text-xs">{r.ancienne_serie}</td>
                           <td className="py-2 px-3 text-xs font-medium">{r.filiere}</td>
-                          <td className="py-2 px-3 text-xs text-slate-600">{r.motif_original}</td>
+                          <td className="py-2 px-3 text-xs text-slate-400">{r.motif_original}</td>
                           <td className="py-2 px-3">
                             <select
                               value={r.motif_id || ""}
                               onChange={(e) => handleOverrideMotif(i, e.target.value)}
-                              className="border border-slate-300 rounded px-2 py-1 text-xs max-w-xs"
+                              className="border border-slate-300 rounded px-2 py-1 text-xs max-w-xs text-slate-800"
                             >
                               {motifsRef.map((m) => (
                                 <option key={m.id} value={m.id}>
@@ -939,31 +1121,40 @@ export default function App() {
             </div>
           )}
 
-          {/* 5. REGROUPEMENT DES DIPLÔMES */}
+          {/* 5. REGROUPEMENT DES DIPLÔMES (avec barre de recherche PV) */}
           {activeSection === "grouping" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-[#17365D]">
-                    Regroupement intelligent par Filière & Motif ({groups.length} groupes)
+                  <h2 className="text-lg font-semibold">
+                    Regroupement des diplômes ({filteredGroups.length} / {groups.length} PV)
                   </h2>
-                  <p className="text-sm text-slate-500">
-                    Les diplômes de même filière et de même motif sont fusionnés dans un seul PV
-                    d'annulation et de réimpression.
+                  <p className="text-sm text-slate-400">
+                    Recherchez un PV précis par filière, motif, numéro de série, diplôme ou date.
                   </p>
+                </div>
+                <div className="relative w-full sm:w-80">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchGroup}
+                    onChange={(e) => setSearchGroup(e.target.value)}
+                    placeholder="Rechercher un PV (série, filière, motif, date)..."
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 bg-white"
+                  />
                 </div>
               </div>
 
-              {groups.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-400">
-                  Aucun groupe disponible. Importez d'abord un fichier Excel.
+              {filteredGroups.length === 0 ? (
+                <div className={`rounded-xl border p-6 text-sm text-slate-400 ${cardBg}`}>
+                  Aucun PV trouvé. Importez un fichier Excel ou modifiez votre recherche.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {groups.map((g) => (
+                  {filteredGroups.map((g) => (
                     <div
                       key={g.group_key}
-                      className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-3"
+                      className={`rounded-xl border p-5 shadow-sm flex flex-col justify-between space-y-3 ${cardBg}`}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -972,13 +1163,11 @@ export default function App() {
                               {g.filiere} {g.code_filiere ? `(${g.code_filiere})` : ""} •{" "}
                               {g.annee}
                             </span>
-                            <h3 className="font-semibold text-[#17365D] mt-0.5">
-                              {g.motif_libelle}
-                            </h3>
+                            <h3 className="font-semibold mt-0.5">{g.motif_libelle}</h3>
                           </div>
                           {confidenceBadge(g.ml_methode, g.ml_confiance)}
                         </div>
-                        <div className="mt-2 text-xs text-slate-600 space-y-1">
+                        <div className="mt-2 text-xs text-slate-400 space-y-1">
                           <div>
                             <strong>Date d'édition (Excel) :</strong>{" "}
                             {g.date_edition || `Non détectée (${dateEditionFallback})`}
@@ -1023,12 +1212,12 @@ export default function App() {
                     return (
                       <div
                         key={typeKey}
-                        className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4"
+                        className={`rounded-xl border p-6 shadow-sm space-y-4 ${cardBg}`}
                       >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                           <div className="flex items-center gap-2">
                             <FileText className="w-4 h-4 text-[#17365D]" />
-                            <h3 className="font-semibold text-[#17365D]">{pv.titre}</h3>
+                            <h3 className="font-semibold">{pv.titre}</h3>
                           </div>
                           <button
                             onClick={() => handleDownload(selectedGroup, typeKey)}
@@ -1040,7 +1229,7 @@ export default function App() {
                         </div>
 
                         {/* Aperçu fidèle au document Word UIR */}
-                        <div className="border border-slate-200 rounded-lg p-5 bg-white space-y-3 text-sm text-slate-800">
+                        <div className="border border-slate-200 rounded-lg p-5 bg-white text-slate-800 space-y-3 text-sm">
                           <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
                             <img
                               src="/logo-uir.png"
@@ -1088,7 +1277,7 @@ export default function App() {
                   })}
                 </div>
               ) : (
-                <div className="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-500">
+                <div className={`rounded-xl border p-6 text-sm text-slate-400 ${cardBg}`}>
                   Sélectionnez un groupe dans « Regroupement des diplômes » puis cliquez sur «
                   Prévisualiser & Valider PV ».
                 </div>
@@ -1096,21 +1285,39 @@ export default function App() {
             </div>
           )}
 
-          {/* 8. HISTORIQUE */}
+          {/* 8. HISTORIQUE (propre à chaque utilisateur) */}
           {activeSection === "history" && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-              <h2 className="text-lg font-semibold text-[#17365D]">
-                Historique des traitements & PV générés
-              </h2>
+            <div className={`rounded-xl border p-5 shadow-sm space-y-4 ${cardBg}`}>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold">
+                    Historique de {displayName || user.full_name}
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Chaque utilisateur consulte uniquement ses propres imports et PV générés.
+                  </p>
+                </div>
+                {user.role === "admin" && (
+                  <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showAllHistory}
+                      onChange={(e) => setShowAllHistory(e.target.checked)}
+                    />
+                    Voir tout l'historique (Admin)
+                  </label>
+                )}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
+                    <tr className="border-b border-slate-200 text-slate-400">
                       <th className="py-2 px-3">Type</th>
                       <th className="py-2 px-3">Filière</th>
                       <th className="py-2 px-3">Motif</th>
                       <th className="py-2 px-3">Date édition</th>
                       <th className="py-2 px-3">Diplômes</th>
+                      {showAllHistory && <th className="py-2 px-3">Utilisateur</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1121,6 +1328,7 @@ export default function App() {
                         <td className="py-2 px-3 font-mono text-xs">{p.motif_id}</td>
                         <td className="py-2 px-3">{p.date_edition}</td>
                         <td className="py-2 px-3">{p.count}</td>
+                        {showAllHistory && <td className="py-2 px-3 text-xs">{p.owner}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -1129,83 +1337,177 @@ export default function App() {
             </div>
           )}
 
-          {/* 9. RÉFÉRENTIEL DES 39 MOTIFS */}
-          {activeSection === "motifs" && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-lg font-semibold text-[#17365D]">
-                  Référentiel des {motifsRef.length} motifs officiels
-                </h2>
-                <input
-                  type="text"
-                  value={searchMotif}
-                  onChange={(e) => setSearchMotif(e.target.value)}
-                  placeholder="Filtrer un motif..."
-                  className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
-                />
-              </div>
-              <div className="space-y-3 max-h-[540px] overflow-y-auto">
-                {filteredMotifs.map((m) => (
-                  <div key={m.id} className="border border-slate-200 rounded-lg p-4 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-[#17365D]">
-                        {m.id} — {m.libelle_original}
-                      </span>
-                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {m.categorie}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600">
-                      <strong>Annulation :</strong> {m.annulation?.texte_pluriel}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      <strong>Réimpression :</strong> {m.reimpression?.texte_pluriel}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 10. PARAMÈTRES */}
+          {/* 9. PARAMÈTRES (protégé par code d'accès + contient Référentiel des motifs + Dark/Light + Nom/Prénom) */}
           {activeSection === "settings" && (
-            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm max-w-xl space-y-4">
-              <h2 className="text-lg font-semibold text-[#17365D]">Paramètres Smart PV</h2>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Ville par défaut des PV
-                </label>
-                <input
-                  type="text"
-                  value={ville}
-                  onChange={(e) => setVille(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Date de secours (si absente dans Excel)
-                </label>
-                <input
-                  type="text"
-                  value={dateEditionFallback}
-                  onChange={(e) => setDateEditionFallback(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Seuil de confiance haute IA ({aiThreshold}%)
-                </label>
-                <input
-                  type="range"
-                  min={40}
-                  max={95}
-                  value={aiThreshold}
-                  onChange={(e) => setAiThreshold(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
+            <div className="space-y-6">
+              {!settingsUnlocked ? (
+                <div className={`rounded-xl border p-6 shadow-sm max-w-md space-y-4 ${cardBg}`}>
+                  <div className="flex items-center gap-2 text-[#17365D]">
+                    <Lock className="w-5 h-5" />
+                    <h2 className="text-lg font-semibold">Accès Paramètres & Référentiel</h2>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Entrez le code d'accès administrateur pour ouvrir les paramètres et le
+                    référentiel des motifs.
+                  </p>
+                  {settingsCodeErr && (
+                    <div className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded">
+                      {settingsCodeErr}
+                    </div>
+                  )}
+                  <form onSubmit={handleUnlockSettings} className="space-y-3">
+                    <input
+                      type="password"
+                      value={settingsCodeInput}
+                      onChange={(e) => setSettingsCodeInput(e.target.value)}
+                      placeholder="Code d'accès"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="w-full py-2 rounded-lg bg-[#17365D] hover:bg-[#2878C7] text-white text-sm font-medium"
+                    >
+                      Déverrouiller
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setSettingsTab("general")}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                        settingsTab === "general"
+                          ? "bg-[#17365D] text-white"
+                          : "bg-white border border-slate-300 text-slate-700"
+                      }`}
+                    >
+                      Paramètres généraux
+                    </button>
+                    <button
+                      onClick={() => setSettingsTab("motifs")}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                        settingsTab === "motifs"
+                          ? "bg-[#17365D] text-white"
+                          : "bg-white border border-slate-300 text-slate-700"
+                      }`}
+                    >
+                      Référentiel des {motifsRef.length} motifs
+                    </button>
+                  </div>
+
+                  {settingsTab === "general" ? (
+                    <div className={`rounded-xl border p-6 shadow-sm max-w-xl space-y-4 ${cardBg}`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium">Apparence</div>
+                          <div className="text-xs text-slate-400">Mode clair ou mode sombre</div>
+                        </div>
+                        <button
+                          onClick={() => setDarkMode(!darkMode)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium inline-flex items-center gap-2"
+                        >
+                          {darkMode ? (
+                            <>
+                              <Sun className="w-4 h-4 text-amber-400" /> Mode Clair
+                            </>
+                          ) : (
+                            <>
+                              <Moon className="w-4 h-4 text-[#17365D]" /> Mode Sombre
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-1">
+                          Nom et Prénom de l'utilisateur
+                        </label>
+                        <input
+                          type="text"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-1">
+                          Ville par défaut des PV
+                        </label>
+                        <input
+                          type="text"
+                          value={ville}
+                          onChange={(e) => setVille(e.target.value)}
+                          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-1">
+                          Date de secours (si absente dans Excel)
+                        </label>
+                        <input
+                          type="text"
+                          value={dateEditionFallback}
+                          onChange={(e) => setDateEditionFallback(e.target.value)}
+                          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-1">
+                          Seuil de confiance haute IA ({aiThreshold}%)
+                        </label>
+                        <input
+                          type="range"
+                          min={40}
+                          max={95}
+                          value={aiThreshold}
+                          onChange={(e) => setAiThreshold(Number(e.target.value))}
+                          className="w-full"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`rounded-xl border p-5 shadow-sm space-y-4 ${cardBg}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <h3 className="text-lg font-semibold">
+                          Référentiel des {motifsRef.length} motifs officiels
+                        </h3>
+                        <input
+                          type="text"
+                          value={searchMotif}
+                          onChange={(e) => setSearchMotif(e.target.value)}
+                          placeholder="Filtrer un motif..."
+                          className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm text-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-3 max-h-[540px] overflow-y-auto">
+                        {filteredMotifs.map((m) => (
+                          <div key={m.id} className="border border-slate-200 rounded-lg p-4 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold">
+                                {m.id} — {m.libelle_original}
+                              </span>
+                              <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                                {m.categorie}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-400">
+                              <strong>Annulation :</strong> {m.annulation?.texte_pluriel}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              <strong>Réimpression :</strong> {m.reimpression?.texte_pluriel}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </main>
