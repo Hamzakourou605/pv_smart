@@ -202,6 +202,7 @@ export default function App() {
 
   // Données globales
   const [stats, setStats] = useState<StatsData | null>(null);
+  const [adminOverview, setAdminOverview] = useState<any>(null);
   const [motifsRef, setMotifsRef] = useState<MotifRef[]>([]);
   const [historyData, setHistoryData] = useState<{ imports: any[]; pvs: any[] }>({
     imports: [],
@@ -231,6 +232,15 @@ export default function App() {
 
   const refreshAll = async () => {
     if (!user) return;
+    if (user.username === "admin") {
+      try {
+        const res = await axios.get("/api/admin/overview");
+        setAdminOverview(res.data);
+      } catch {
+        // silencieux
+      }
+      return;
+    }
     try {
       const [statsRes, motifsRes, histRes] = await Promise.allSettled([
         axios.get("/api/stats"),
@@ -580,11 +590,15 @@ export default function App() {
     ? "bg-slate-800 border-slate-700 text-slate-100"
     : "bg-white border-slate-200 text-slate-800";
 
-  // Écran de connexion si non connecté
+  // Écran de connexion si non connecté (avec photo campus UIR en arrière-plan)
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-8 space-y-6">
+      <div
+        className="min-h-screen flex items-center justify-center bg-cover bg-center relative p-4"
+        style={{ backgroundImage: "url('/uir-campus.jpg')" }}
+      >
+        <div className="absolute inset-0 bg-[#17365D]/60 backdrop-blur-[2px]" />
+        <div className="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl border border-white/40 shadow-2xl p-8 space-y-6">
           <div className="flex items-center gap-3">
             <img src="/logo-uir.png" alt="Logo UIR" className="w-12 h-12 object-contain" />
             <div>
@@ -636,6 +650,114 @@ export default function App() {
             </button>
           </form>
         </div>
+      </div>
+    );
+  }
+
+  // Vue dédiée uniquement à la session "admin" (suivi des utilisateurs et noms des fichiers utilisés)
+  if (user.username === "admin") {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex flex-col">
+        <header className="h-16 bg-[#17365D] text-white px-6 flex items-center justify-between shadow">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo-uir.png"
+              alt="Logo UIR"
+              className="w-9 h-9 rounded object-contain bg-white p-0.5"
+            />
+            <div>
+              <div className="font-bold text-base">Smart PV — Administration</div>
+              <div className="text-[11px] text-teal-300">Suivi des comptes et fichiers utilisés</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={refreshAll}
+              className="p-2 rounded-lg hover:bg-white/10 text-slate-200"
+              title="Actualiser"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+            <button
+              onClick={handleLogout}
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              Déconnexion
+            </button>
+          </div>
+        </header>
+
+        <main className="max-w-5xl w-full mx-auto p-6 space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div className="text-xs text-slate-500">Personnes ayant utilisé les comptes</div>
+              <div className="text-3xl font-bold text-[#17365D] mt-1">
+                {adminOverview?.total_users_active ?? 0} / {adminOverview?.total_accounts ?? 3}
+              </div>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div className="text-xs text-slate-500">Nombre total de connexions</div>
+              <div className="text-3xl font-bold text-[#2878C7] mt-1">
+                {adminOverview?.total_logins ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div className="text-xs text-slate-500">Fichiers Excel utilisés</div>
+              <div className="text-3xl font-bold text-[#14B8A6] mt-1">
+                {adminOverview?.total_files ?? 0}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h2 className="text-lg font-semibold text-[#17365D]">
+              Détail d'utilisation par compte
+            </h2>
+            <div className="space-y-4">
+              {(adminOverview?.users || []).map((u: any) => (
+                <div
+                  key={u.username}
+                  className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/50"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-[#17365D]">{u.full_name}</div>
+                      <div className="text-xs text-slate-500">
+                        Identifiant : <span className="font-mono">{u.username}</span> • Dernière
+                        connexion : {u.last_login}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">
+                        {u.login_count} connexion(s)
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 font-medium">
+                        {u.files_count} fichier(s)
+                      </span>
+                    </div>
+                  </div>
+                  {u.files && u.files.length > 0 ? (
+                    <div className="text-xs space-y-1">
+                      <div className="font-medium text-slate-600">Fichiers Excel utilisés :</div>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700">
+                        {u.files.map((f: any, idx: number) => (
+                          <li key={idx}>
+                            <strong>{f.filename}</strong> ({f.total_rows} lignes) — {f.created_at}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-400 italic">
+                      Aucun fichier Excel utilisé pour le moment.
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
       </div>
     );
   }

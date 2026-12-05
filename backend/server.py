@@ -37,6 +37,7 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 _MEMORY_DIPLOMAS: list[dict] = []
 _MEMORY_PVS: list[dict] = []
 _MEMORY_IMPORTS: list[dict] = []
+_MEMORY_LOGINS: dict[str, dict] = {}
 _MONGO_CHECKED = False
 _MONGO_OK = False
 
@@ -106,10 +107,81 @@ def auth_login():
     user = USERS_DB.get(raw_user)
     if not user or user["password"] != password:
         return jsonify({"error": "Identifiant ou mot de passe incorrect."}), 401
+
+    now_str = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M")
+    if raw_user != "admin":
+        prev = _MEMORY_LOGINS.get(raw_user, {"count": 0, "last_login": ""})
+        _MEMORY_LOGINS[raw_user] = {
+            "count": prev["count"] + 1,
+            "last_login": now_str,
+        }
+        db = _get_mongo_db()
+        if db is not None:
+            try:
+                db["user_activity"].update_one(
+                    {"username": raw_user},
+                    {"$inc": {"count": 1}, "$set": {"last_login": now_str, "full_name": user["full_name"]}},
+                    upsert=True,
+                )
+            except Exception:
+                pass
+
     return jsonify({
         "username": user["username"],
         "full_name": user["full_name"],
         "role": user["role"],
+    })
+
+
+@app.get("/api/admin/overview")
+def admin_overview():
+    db = _get_mongo_db()
+    activity = dict(_MEMORY_LOGINS)
+    imports = list(_MEMORY_IMPORTS)
+    if db is not None:
+        try:
+            for doc in db["user_activity"].find({}, {"_id": 0}):
+                u = (doc.get("username") or "").lower()
+                if u:
+                    activity[u] = {"count": doc.get("count", 0), "last_login": doc.get("last_login", "")}
+            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(200))
+        except Exception:
+            pass
+
+    tracked_keys = ["intissar essakiati", "hamza kourou", "adil kamel"]
+    users_summary = []
+    active_users = 0
+    total_logins = 0
+    for k in tracked_keys:
+        u_info = USERS_DB[k]
+        act = activity.get(k, {"count": 0, "last_login": ""})
+        user_files = [
+            {
+                "filename": i.get("filename"),
+                "created_at": i.get("created_at"),
+                "total_rows": i.get("total_rows", 0),
+            }
+            for i in imports
+            if (i.get("owner") or "").lower() == k
+        ]
+        if act["count"] > 0 or len(user_files) > 0:
+            active_users += 1
+        total_logins += act["count"]
+        users_summary.append({
+            "username": u_info["username"],
+            "full_name": u_info["full_name"],
+            "login_count": act["count"],
+            "last_login": act["last_login"] or "Jamais connecté",
+            "files_count": len(user_files),
+            "files": user_files,
+        })
+
+    return jsonify({
+        "total_users_active": active_users,
+        "total_accounts": len(tracked_keys),
+        "total_logins": total_logins,
+        "total_files": sum(u["files_count"] for u in users_summary),
+        "users": users_summary,
     })
 
 
