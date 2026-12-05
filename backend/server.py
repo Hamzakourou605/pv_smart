@@ -404,15 +404,20 @@ def download_pv():
     date_pv_obj = _parse_date_pv(date_edition)
 
     if pv_type in ("annulation", "reimpression"):
-        motif_obj, structure_obj = _get_motif_and_structure(motif_id, pv_type)
-        built_res = build_pv_content(
-            pv_type,
-            diplomas,
-            motif_obj,
-            structure_obj,
-            {"date_pv": date_pv_obj, "ville": ville},
-        )
-        docx_bytes = render_docx(built_res.get("contenu", {}))
+        custom_content = data.get("custom_content")
+        if custom_content and isinstance(custom_content, dict):
+            contenu = custom_content
+        else:
+            motif_obj, structure_obj = _get_motif_and_structure(motif_id, pv_type)
+            built_res = build_pv_content(
+                pv_type,
+                diplomas,
+                motif_obj,
+                structure_obj,
+                {"date_pv": date_pv_obj, "ville": ville},
+            )
+            contenu = built_res.get("contenu", {})
+        docx_bytes = render_docx(contenu)
         filename = f"PV_{pv_type}_{motif_id}.docx"
         return send_file(
             io.BytesIO(docx_bytes),
@@ -422,18 +427,23 @@ def download_pv():
         )
 
     # Sinon ZIP contenant Annulation + Réimpression
+    custom_pvs = data.get("custom_pvs") or {}
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for t in ("annulation", "reimpression"):
-            motif_obj, structure_obj = _get_motif_and_structure(motif_id, t)
-            built_res = build_pv_content(
-                t,
-                diplomas,
-                motif_obj,
-                structure_obj,
-                {"date_pv": date_pv_obj, "ville": ville},
-            )
-            docx_bytes = render_docx(built_res.get("contenu", {}))
+            if isinstance(custom_pvs.get(t), dict):
+                contenu = custom_pvs[t]
+            else:
+                motif_obj, structure_obj = _get_motif_and_structure(motif_id, t)
+                built_res = build_pv_content(
+                    t,
+                    diplomas,
+                    motif_obj,
+                    structure_obj,
+                    {"date_pv": date_pv_obj, "ville": ville},
+                )
+                contenu = built_res.get("contenu", {})
+            docx_bytes = render_docx(contenu)
             zf.writestr(f"PV_{t}_{motif_id}.docx", docx_bytes)
     zip_buf.seek(0)
     return send_file(

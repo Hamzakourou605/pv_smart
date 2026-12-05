@@ -37,6 +37,7 @@ import {
   Lock,
   Moon,
   Sun,
+  Pencil,
 } from "lucide-react";
 
 axios.defaults.baseURL = process.env.REACT_APP_API_URL || "";
@@ -185,6 +186,8 @@ export default function App() {
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [previewPvs, setPreviewPvs] = useState<Record<string, any> | null>(null);
   const [loadingPv, setLoadingPv] = useState(false);
+  const [editingPv, setEditingPv] = useState<Record<string, boolean>>({});
+  const [validatedGroups, setValidatedGroups] = useState<Record<string, boolean>>({});
 
   // Paramètres & recherches
   const [ville, setVille] = useState("Salé");
@@ -391,23 +394,67 @@ export default function App() {
     }
   };
 
+  const toggleValidateGroup = (group: GroupItem) => {
+    const nextVal = !validatedGroups[group.group_key];
+    setValidatedGroups((prev) => ({ ...prev, [group.group_key]: nextVal }));
+    const seriesText =
+      group.series_resume || group.diplomas.map((d) => d.ancienne_serie).join(", ");
+    if (nextVal) {
+      const msg = `PV validé et marqué comme déjà téléchargé : ${group.filiere} (${seriesText}).`;
+      pushNotification("success", msg);
+      setNotice(msg);
+    } else {
+      const msg = `Validation retirée pour ${group.filiere} (${seriesText}).`;
+      pushNotification("error", msg);
+    }
+  };
+
+  const updatePvField = (
+    typeKey: "annulation" | "reimpression",
+    field: "titre" | "ligne_date",
+    value: string
+  ) => {
+    setPreviewPvs((prev) => {
+      if (!prev || !prev[typeKey]) return prev;
+      return { ...prev, [typeKey]: { ...prev[typeKey], [field]: value } };
+    });
+  };
+
+  const updatePvArrayItem = (
+    typeKey: "annulation" | "reimpression",
+    field: "entete" | "corps",
+    idx: number,
+    value: string
+  ) => {
+    setPreviewPvs((prev) => {
+      if (!prev || !prev[typeKey]) return prev;
+      const arr = [...(prev[typeKey][field] || [])];
+      arr[idx] = value;
+      return { ...prev, [typeKey]: { ...prev[typeKey], [field]: arr } };
+    });
+  };
+
   const handleDownload = async (
     group: GroupItem,
     typePv: "annulation" | "reimpression" | "both"
   ) => {
     setError(null);
     try {
-      const res = await axios.post(
-        "/api/pv/download",
-        {
-          diplomas: group.diplomas,
-          motif_id: group.motif_id,
-          type_pv: typePv,
-          date_edition: group.date_edition || dateEditionFallback,
-          ville,
-        },
-        { responseType: "blob" }
-      );
+      const isCurrentPreview = selectedGroup?.group_key === group.group_key && previewPvs;
+      const payload: Record<string, any> = {
+        diplomas: group.diplomas,
+        motif_id: group.motif_id,
+        type_pv: typePv,
+        date_edition: group.date_edition || dateEditionFallback,
+        ville,
+      };
+      if (isCurrentPreview && typePv !== "both" && previewPvs?.[typePv]) {
+        payload.custom_content = previewPvs[typePv];
+      } else if (isCurrentPreview && typePv === "both" && previewPvs) {
+        payload.custom_pvs = previewPvs;
+      }
+
+      const res = await axios.post("/api/pv/download", payload, { responseType: "blob" });
       const ext = typePv === "both" ? "zip" : "docx";
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement("a");
@@ -1151,10 +1198,14 @@ export default function App() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredGroups.map((g) => (
+                  {filteredGroups.map((g) => {
+                    const isValidated = Boolean(validatedGroups[g.group_key]);
+                    return (
                     <div
                       key={g.group_key}
-                      className={`rounded-xl border p-5 shadow-sm flex flex-col justify-between space-y-3 ${cardBg}`}
+                      className={`rounded-xl border p-5 shadow-sm flex flex-col justify-between space-y-3 ${
+                        isValidated ? "border-emerald-400 ring-1 ring-emerald-200" : ""
+                      } ${cardBg}`}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -1178,13 +1229,13 @@ export default function App() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                         <button
                           onClick={() => handleGeneratePv(g)}
                           disabled={loadingPv}
                           className="flex-1 px-3 py-2 rounded-lg bg-[#17365D] hover:bg-[#2878C7] text-white text-xs font-medium"
                         >
-                          Prévisualiser & Valider PV
+                          Prévisualiser & Modifier
                         </button>
                         <button
                           onClick={() => handleDownload(g, "both")}
@@ -1193,9 +1244,21 @@ export default function App() {
                           <Download className="w-3.5 h-3.5" />
                           Word (.zip)
                         </button>
+                        <button
+                          onClick={() => toggleValidateGroup(g)}
+                          className={`px-3 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1 border transition ${
+                            isValidated
+                              ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                              : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300"
+                          }`}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {isValidated ? "Validé" : "Valider"}
+                        </button>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
             </div>
@@ -1205,30 +1268,75 @@ export default function App() {
           {(activeSection === "validation" || activeSection === "documents") && (
             <div className="space-y-6">
               {selectedGroup && previewPvs ? (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <>
+                  <div className={`rounded-xl border p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 ${cardBg}`}>
+                    <div className="text-sm">
+                      <span className="font-semibold">{selectedGroup.filiere}</span> —{" "}
+                      <span className="text-slate-400">{selectedGroup.motif_libelle}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => toggleValidateGroup(selectedGroup)}
+                        className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${
+                          validatedGroups[selectedGroup.group_key]
+                            ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                            : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300"
+                        }`}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {validatedGroups[selectedGroup.group_key]
+                          ? "Validé / Déjà téléchargé"
+                          : "Marquer comme validé / téléchargé"}
+                      </button>
+                      <button
+                        onClick={() => handleDownload(selectedGroup, "both")}
+                        className="px-4 py-2 rounded-lg bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                      >
+                        <Download className="w-4 h-4" />
+                        Tout télécharger (.zip)
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {(["annulation", "reimpression"] as const).map((typeKey) => {
                     const pv = previewPvs[typeKey];
                     if (!pv) return null;
+                    const isEditing = Boolean(editingPv[typeKey]);
                     return (
                       <div
                         key={typeKey}
                         className={`rounded-xl border p-6 shadow-sm space-y-4 ${cardBg}`}
                       >
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                           <div className="flex items-center gap-2">
                             <FileText className="w-4 h-4 text-[#17365D]" />
                             <h3 className="font-semibold">{pv.titre}</h3>
                           </div>
-                          <button
-                            onClick={() => handleDownload(selectedGroup, typeKey)}
-                            className="px-3 py-1.5 rounded-lg bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-medium inline-flex items-center gap-1.5"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            Télécharger .docx
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() =>
+                                setEditingPv((prev) => ({ ...prev, [typeKey]: !prev[typeKey] }))
+                              }
+                              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border ${
+                                isEditing
+                                  ? "bg-[#17365D] text-white border-[#17365D]"
+                                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                              }`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              {isEditing ? "Terminer l'édition" : "Modifier"}
+                            </button>
+                            <button
+                              onClick={() => handleDownload(selectedGroup, typeKey)}
+                              className="px-3 py-1.5 rounded-lg bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Télécharger .docx
+                            </button>
+                          </div>
                         </div>
 
-                        {/* Aperçu fidèle au document Word UIR */}
+                        {/* Aperçu fidèle au document Word UIR (modifiable en direct) */}
                         <div className="border border-slate-200 rounded-lg p-5 bg-white text-slate-800 space-y-3 text-sm">
                           <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
                             <img
@@ -1245,22 +1353,69 @@ export default function App() {
                               </div>
                             </div>
                           </div>
-                          <div className="text-center font-bold text-base text-[#17365D]">
-                            {pv.titre}
-                          </div>
-                          {(pv.entete || []).map((line: string, i: number) => (
-                            <div key={i} className="text-center font-medium text-xs">
-                              {line}
+
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={pv.titre || ""}
+                              onChange={(e) => updatePvField(typeKey, "titre", e.target.value)}
+                              className="w-full text-center font-bold text-base text-[#17365D] border border-slate-300 rounded px-2 py-1"
+                            />
+                          ) : (
+                            <div className="text-center font-bold text-base text-[#17365D]">
+                              {pv.titre}
                             </div>
-                          ))}
-                          {(pv.corps || []).map((para: string, i: number) => (
-                            <p key={i} className="leading-relaxed text-justify">
-                              {para}
-                            </p>
-                          ))}
-                          {pv.ligne_date && (
-                            <div className="text-right italic pt-2">{pv.ligne_date}</div>
                           )}
+
+                          {(pv.entete || []).map((line: string, i: number) =>
+                            isEditing ? (
+                              <input
+                                key={i}
+                                type="text"
+                                value={line}
+                                onChange={(e) =>
+                                  updatePvArrayItem(typeKey, "entete", i, e.target.value)
+                                }
+                                className="w-full text-center font-medium text-xs border border-slate-300 rounded px-2 py-1"
+                              />
+                            ) : (
+                              <div key={i} className="text-center font-medium text-xs">
+                                {line}
+                              </div>
+                            )
+                          )}
+
+                          {(pv.corps || []).map((para: string, i: number) =>
+                            isEditing ? (
+                              <textarea
+                                key={i}
+                                rows={4}
+                                value={para}
+                                onChange={(e) =>
+                                  updatePvArrayItem(typeKey, "corps", i, e.target.value)
+                                }
+                                className="w-full leading-relaxed text-sm border border-slate-300 rounded p-2"
+                              />
+                            ) : (
+                              <p key={i} className="leading-relaxed text-justify">
+                                {para}
+                              </p>
+                            )
+                          )}
+
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={pv.ligne_date || ""}
+                              onChange={(e) => updatePvField(typeKey, "ligne_date", e.target.value)}
+                              className="w-full text-right italic border border-slate-300 rounded px-2 py-1"
+                            />
+                          ) : (
+                            pv.ligne_date && (
+                              <div className="text-right italic pt-2">{pv.ligne_date}</div>
+                            )
+                          )}
+
                           {(pv.signataires || []).length > 0 && (
                             <div className="grid grid-cols-2 gap-4 pt-6 text-center text-xs">
                               {(pv.signataires || []).map((s: any, i: number) => (
@@ -1275,7 +1430,8 @@ export default function App() {
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                </>
               ) : (
                 <div className={`rounded-xl border p-6 text-sm text-slate-400 ${cardBg}`}>
                   Sélectionnez un groupe dans « Regroupement des diplômes » puis cliquez sur «
