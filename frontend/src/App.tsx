@@ -170,7 +170,20 @@ export default function App() {
   // Navigation & UI
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
   const [collapsed, setCollapsed] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("smartpv_dark_mode") === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("smartpv_dark_mode", String(darkMode));
+    } catch {
+      // silencieux
+    }
+  }, [darkMode]);
   const [displayName, setDisplayName] = useState("");
 
   // Code d'accès Paramètres (protège Paramètres + Référentiel des motifs)
@@ -334,6 +347,22 @@ export default function App() {
     localStorage.removeItem("smartpv_user");
     setUser(null);
     setSelectedAdminUser(null);
+    setAdminOverview(null);
+    setRows([]);
+    setGroups([]);
+    setImportMeta(null);
+    setSelectedGroup(null);
+    setPreviewPvs(null);
+    setValidatedGroups({});
+    setEditingPv({});
+    setNotifications([]);
+    setHistoryData({ imports: [], pvs: [] });
+    setStats(null);
+    setFile(null);
+    setSearchRow("");
+    setSearchGroup("");
+    setSearchMotif("");
+    setShowAllHistory(false);
     setSettingsUnlocked(false);
     setActiveSection("dashboard");
   };

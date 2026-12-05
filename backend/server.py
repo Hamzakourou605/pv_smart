@@ -110,7 +110,10 @@ def _get_users_map() -> dict[str, dict]:
         try:
             col = db["users"]
             if col.count_documents({}) == 0:
-                col.insert_many([{"key": k, **v} for k, v in DEFAULT_USERS_DB.items()])
+                col.insert_many([
+                    {"key": k, "email": f"{k}@smartpv.local", **v}
+                    for k, v in DEFAULT_USERS_DB.items()
+                ])
             loaded: dict[str, dict] = {}
             for doc in col.find({}, {"_id": 0}):
                 k = (doc.get("key") or doc.get("username") or "").strip().lower()
@@ -250,9 +253,13 @@ def admin_create_user():
     db = _get_mongo_db()
     if db is not None:
         try:
-            db["users"].update_one({"key": key}, {"$set": {"key": key, **user_doc}}, upsert=True)
-        except Exception:
-            pass
+            db["users"].update_one(
+                {"key": key},
+                {"$set": {"key": key, "email": f"{key}@smartpv.local", **user_doc}},
+                upsert=True,
+            )
+        except Exception as exc:
+            app.logger.warning("Erreur création utilisateur MongoDB : %s", exc)
     return jsonify({"status": "ok", "user": {"key": key, "username": username, "full_name": full_name, "role": role}}), 201
 
 
@@ -479,9 +486,11 @@ def import_excel():
     clf = get_classifier()
     ctx = build_context(rows)
 
-    # Supprimer l'ancien Excel lors d'un nouvel import
-    _MEMORY_DIPLOMAS.clear()
-    _MEMORY_PVS.clear()
+    owner = (request.headers.get("X-User") or request.form.get("username") or "anonyme").strip().lower()
+    _mark_user_activity(owner, is_online=True)
+
+    # Remplacer uniquement les diplômes de cet utilisateur lors d'un nouvel import
+    _MEMORY_DIPLOMAS[:] = [d for d in _MEMORY_DIPLOMAS if (d.get("owner") or "").lower() != owner]
 
     enriched_rows = []
     groups_map: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
@@ -517,6 +526,7 @@ def import_excel():
         row["qualite_statut"] = qual.get("statut", "A_VERIFIER")
         row["qualite_raisons"] = qual.get("raisons", [])
 
+        row["owner"] = owner
         enriched_rows.append(row)
         filiere_key = norm(row.get("code_filiere") or row.get("filiere") or "non renseignee")
         raw_ed = row.get("date_edition") or ""
@@ -528,8 +538,6 @@ def import_excel():
     q_counts = Counter(r.get("qualite_statut", "A_VERIFIER") for r in enriched_rows)
     motifs_breakdown = dict(Counter(r.get("motif_libelle") or r.get("motif_id") or "Inconnu" for r in enriched_rows))
     distinct_series = {r.get("ancienne_serie") for r in enriched_rows if r.get("ancienne_serie")}
-    owner = (request.headers.get("X-User") or request.form.get("username") or "anonyme").strip().lower()
-    _mark_user_activity(owner, is_online=True)
     imp_record = {
         "import_id": str(uuid.uuid4())[:8].upper(),
         "owner": owner,
@@ -552,17 +560,19 @@ def import_excel():
     db = _get_mongo_db()
     if db is not None:
         try:
-            db["diplomas"].delete_many({})
-            db["pv_generes"].delete_many({})
+            try:
+                db["diplomas"].drop_index("uniq_ancienne_serie")
+            except Exception:
+                pass
+            db["diplomas"].delete_many({"owner": owner})
             if enriched_rows:
-                # Éviter les doublons sur l'index unique ancienne_serie lors de l'insertion
                 seen_s = set()
                 docs = []
                 for r in enriched_rows:
                     s = r.get("ancienne_serie")
                     if s and s not in seen_s:
                         seen_s.add(s)
-                        docs.append({**r, "import_id": imp_record["import_id"]})
+                        docs.append({**r, "owner": owner, "import_id": imp_record["import_id"]})
                 if docs:
                     db["diplomas"].insert_many(docs)
             db["imports"].insert_one({**imp_record})
@@ -802,16 +812,24 @@ def download_pv():
 
 @app.get("/api/stats")
 def get_stats():
+    req_user = (request.headers.get("X-User") or request.args.get("user") or "").strip().lower()
+    show_all = request.args.get("all") == "1"
+    q = {} if (show_all or not req_user) else {"owner": req_user}
+
     db = _get_mongo_db()
     if db is not None:
         try:
-            diplomas = list(db["diplomas"].find({}, {"_id": 0}))
-            pvs = list(db["pv_generes"].find({}, {"_id": 0}))
-            imports = list(db["imports"].find({}, {"_id": 0}).sort("created_at", -1).limit(10))
+            diplomas = list(db["diplomas"].find(q, {"_id": 0}))
+            pvs = list(db["pv_generes"].find(q, {"_id": 0}))
+            imports = list(db["imports"].find(q, {"_id": 0}).sort("created_at", -1).limit(10))
         except Exception:
-            diplomas, pvs, imports = _MEMORY_DIPLOMAS, _MEMORY_PVS, _MEMORY_IMPORTS[:10]
+            diplomas = [d for d in _MEMORY_DIPLOMAS if show_all or not req_user or (d.get("owner") or "").lower() == req_user]
+            pvs = [p for p in _MEMORY_PVS if show_all or not req_user or (p.get("owner") or "").lower() == req_user]
+            imports = [i for i in _MEMORY_IMPORTS if show_all or not req_user or (i.get("owner") or "").lower() == req_user][:10]
     else:
-        diplomas, pvs, imports = _MEMORY_DIPLOMAS, _MEMORY_PVS, _MEMORY_IMPORTS[:10]
+        diplomas = [d for d in _MEMORY_DIPLOMAS if show_all or not req_user or (d.get("owner") or "").lower() == req_user]
+        pvs = [p for p in _MEMORY_PVS if show_all or not req_user or (p.get("owner") or "").lower() == req_user]
+        imports = [i for i in _MEMORY_IMPORTS if show_all or not req_user or (i.get("owner") or "").lower() == req_user][:10]
 
     by_filiere = Counter(d.get("filiere") or "Non renseignée" for d in diplomas)
     by_type = Counter(p.get("type_pv") or "annulation" for p in pvs)
@@ -860,7 +878,12 @@ def get_history():
 
 @app.get("/api/pvs")
 def list_pvs():
-    return jsonify({"pvs": _MEMORY_PVS[:50]})
+    req_user = (request.headers.get("X-User") or request.args.get("user") or "").strip().lower()
+    if not req_user:
+        return jsonify({"pvs": _MEMORY_PVS[:50]})
+    return jsonify({
+        "pvs": [p for p in _MEMORY_PVS if (p.get("owner") or "").lower() == req_user][:50]
+    })
 
 
 if __name__ == "__main__":
