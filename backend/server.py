@@ -29,7 +29,7 @@ from app.services.motif_library import MotifIndex, load_motifs, load_structures
 from app.services.pv_builder import build_content as build_pv_content
 from app.services.quality import build_context, evaluate as evaluate_diploma
 from app.services.templates_service import seed as seed_templates_if_empty
-from app.services.text import norm
+from app.services.text import listing, norm
 
 app = Flask(__name__)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
@@ -240,6 +240,7 @@ def import_excel():
             "coherent_word": all(bool(i.get("coherent_word")) for i in items),
             "word_statut": items[0].get("word_statut", "Cohérent (modèle Word officiel)"),
             "count": len(items),
+            "series_resume": listing([str(i.get("ancienne_serie") or "") for i in items if i.get("ancienne_serie")], True),
             "diplomas": items,
         })
 

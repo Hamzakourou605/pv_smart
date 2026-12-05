@@ -88,6 +88,7 @@ interface GroupItem {
   coherent_word?: boolean;
   word_statut?: string;
   count: number;
+  series_resume?: string;
   diplomas: DiplomaRow[];
 }
 
@@ -984,7 +985,7 @@ export default function App() {
                           </div>
                           <div>
                             <strong>Séries ({g.count}) :</strong>{" "}
-                            {g.diplomas.map((d) => d.ancienne_serie).join(", ")}
+                            {g.series_resume || g.diplomas.map((d) => d.ancienne_serie).join(", ")}
                           </div>
                         </div>
                       </div>
