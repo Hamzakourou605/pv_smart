@@ -1532,8 +1532,23 @@ export default function App() {
 
           <div className="flex items-center gap-3">
             <button
+              onClick={() => setDarkMode(!darkMode)}
+              className={`p-2 rounded-lg transition ${
+                darkMode
+                  ? "text-amber-300 hover:bg-slate-700"
+                  : "text-slate-500 hover:bg-slate-100"
+              }`}
+              title={darkMode ? "Passer en mode clair" : "Passer en mode sombre"}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
               onClick={refreshAll}
-              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+              className={`p-2 rounded-lg transition ${
+                darkMode
+                  ? "text-slate-300 hover:bg-slate-700"
+                  : "text-slate-500 hover:bg-slate-100"
+              }`}
               title="Actualiser"
             >
               <RefreshCw className="w-4 h-4" />
