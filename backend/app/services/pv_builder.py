@@ -59,17 +59,17 @@ def _laureat_forms(rows):
     return n, f"les {n}", f"des {n}"
 
 
-def build_variables(rows, motif_reimp, params, compresser=True):
+def build_variables(rows, motif_reimp, params, compresser=True, pv_type="reimpression"):
     first = rows[0]
     prog = ""
     if first.get("code_filiere") and first.get("filiere"):
-        prog = f"{first['code_filiere']} « {first['filiere']} »"
+        prog = f"{first['filiere']} ({first['code_filiere']})"
     elif first.get("filiere"):
-        prog = f"« {first['filiere']} »"
+        prog = first["filiere"]
     promo = ""
     if first.get("annee"):
         promo = f"de la promotion {first['annee']}"
-    if prog:
+    if prog and pv_type != "annulation":
         promo = (promo + " " if promo else "") + f"du programme {prog}"
     lau, le_lau, du_lau = _laureat_forms(rows)
     date_pv = params["date_pv"]
@@ -134,7 +134,7 @@ def build_content(pv_type, rows, motif, structure, params, compresser=True):
     if erreurs:
         return {"erreurs": erreurs, "avertissements": avert}
 
-    v = build_variables(rows, block, params, compresser)
+    v = build_variables(rows, block, params, compresser, pv_type=pv_type)
     if pv_type == "reimpression" and not block.get("action_correction"):
         v["ACTION_CORRECTION"] = ""
     suffix = "singulier" if sing else "pluriel"

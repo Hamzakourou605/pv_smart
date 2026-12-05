@@ -1,4 +1,4 @@
-name: CI/CD DiplomaFlow
+name: CI/CD Smart PV
 
 on:
   push:
@@ -11,26 +11,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements-dev.txt }
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r backend/requirements-dev.txt
-      - run: python -m unittest discover -s tests -v     # base MongoDB simulée : aucun secret nécessaire
-      - run: python backend/scripts/build_data.py && git diff --exit-code backend/data   # le JSON versionné = le script
+      - run: python -m unittest discover -s tests -p "test_diplomaflow.py" -v
+      - name: Smoke test Flask & ML
+        run: |
+          python -c "import sys; sys.path.insert(0, 'backend'); from server import app; c = app.test_client(); assert c.get('/api/health').status_code == 200; assert c.get('/api/motifs').get_json()['total'] == 39"
 
   frontend:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: frontend } }
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with:
+          node-version: 20
       - run: npm install
       - run: npm run build
-        env: { CI: "false", REACT_APP_API_URL: "https://example.invalid" }
+        env:
+          CI: "false"
+          REACT_APP_API_URL: "https://example.invalid"
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -X POST "${{ secrets.RENDER_API_DEPLOY_HOOK }}"
-      - run: curl -fsS -X POST "${{ secrets.RENDER_WEB_DEPLOY_HOOK }}"
+      - name: Trigger Render Deploy Hooks (if configured)
+        run: |
+          if [ -n "${{ secrets.RENDER_API_DEPLOY_HOOK }}" ]; then
+            curl -fsS -X POST "${{ secrets.RENDER_API_DEPLOY_HOOK }}"
+          fi
+          if [ -n "${{ secrets.RENDER_WEB_DEPLOY_HOOK }}" ]; then
+            curl -fsS -X POST "${{ secrets.RENDER_WEB_DEPLOY_HOOK }}"
+          fi

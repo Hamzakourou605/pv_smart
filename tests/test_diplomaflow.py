@@ -92,7 +92,7 @@ class T02_Rendering(Base):
         c = r["contenu"]
         self.assertEqual(c["titre"], "PV d’annulation de diplôme")
         self.assertEqual(c["entete"], ["Portant le numéro de série : 011219"])
-        self.assertTrue(c["corps"][0].startswith("Suite à un incident de bourrage papier survenu lors de l’impression des diplômes de la promotion 2025 du programme BDAI « Computer Science : Big Data and Artificial Intelligence », le diplôme portant le numéro de série 011219 a été endommagé"))
+        self.assertTrue(c["corps"][0].startswith("Suite à un incident de bourrage papier survenu lors de l’impression des diplômes de la promotion 2025, le diplôme portant le numéro de série 011219 a été endommagé"))
         self.assertEqual(c["ligne_date"], "Fait à Salé, le 25 novembre 2026")
 
     def test_plural_reimpression_gender_and_closing(self):

@@ -1071,6 +1071,16 @@ export default function App() {
                           {pv.ligne_date && (
                             <div className="text-right italic pt-2">{pv.ligne_date}</div>
                           )}
+                          {(pv.signataires || []).length > 0 && (
+                            <div className="grid grid-cols-2 gap-4 pt-6 text-center text-xs">
+                              {(pv.signataires || []).map((s: any, i: number) => (
+                                <div key={i}>
+                                  <div className="font-semibold text-[#17365D]">{s.nom}</div>
+                                  <div className="text-slate-600">{s.fonction}</div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

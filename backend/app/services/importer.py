@@ -26,7 +26,7 @@ FIELDS = {  # champ -> alias de titres (normalisés)
     "session": ["session"],
     "annee": ["annee de diplomation", "annee"],
     "motif": ["motif"],
-    "date_edition": ["date d edition diplome errone", "date edition diplome errone", "date d edition diplome", "date d edition", "date edition"],
+    "date_edition": ["date d edition diplome errone", "date d edition diplome erronee", "date edition diplome errone", "date d edition diplome", "date d edition", "date edition"],
     "observations": ["observations"],
     "genre": ["sexe", "genre"],
 }
@@ -83,6 +83,11 @@ def detect(wb, mapping_override=None):
                     for a in aliases:
                         if a in names:
                             mapping[field] = names.index(a)  # 1re occurrence (« Observations » existe 2 fois)
+                            break
+                if "date_edition" not in mapping:
+                    for idx, n in enumerate(names):
+                        if "date" in n and "edition" in n:
+                            mapping["date_edition"] = idx
                             break
                 for field, header in (mapping_override or {}).items():
                     if header in headers:
